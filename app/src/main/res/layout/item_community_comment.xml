@@ -1,23 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:background="?attr/colorSurfaceVariant"
+    android:layout_marginBottom="6dp"
+    android:background="@drawable/bg_comment_bubble"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
+
     <TextView
         android:id="@+id/comment_meta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="10sp"
-        android:textStyle="bold" />
+        android:textColor="@color/workspace_muted"
+        android:textSize="11.5sp"
+        android:textStyle="bold"
+        tools:text="Minh Anh · 2 phút trước" />
+
     <TextView
         android:id="@+id/comment_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="12sp" />
+        android:layout_marginTop="2dp"
+        android:textColor="@color/workspace_text"
+        android:textSize="13sp"
+        tools:text="Mẹo này rất hữu ích!" />
 </LinearLayout>

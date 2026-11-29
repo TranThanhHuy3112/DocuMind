@@ -1,2 +1,2 @@
-/** Shared document validation and formatting helpers in subsequent stages. */
+/** Shared UI, file-picker, window-inset, dialog, and executor utilities. */
 package com.example.appdt.utils;

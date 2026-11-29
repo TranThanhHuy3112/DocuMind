@@ -1,5 +1,6 @@
 package com.example.appdt.ui.tools;
 
+import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -45,18 +46,20 @@ public final class ChatBottomSheetDialog extends ToolSheet {
         MaterialButton numbers = new MaterialButton(requireContext(), null,
                 com.google.android.material.R.attr.materialButtonOutlinedStyle);
         numbers.setText(R.string.chat_suggest_numbers);
-        suggestions.addView(summary, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        suggestions.addView(numbers, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams suggestionLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        suggestionLp.setMarginEnd(dp(4));
+        LinearLayout.LayoutParams secondLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        secondLp.setMarginStart(dp(4));
+        suggestions.setPadding(0, dp(8), 0, dp(4));
+        suggestions.addView(summary, suggestionLp);
+        suggestions.addView(numbers, secondLp);
         binding.toolContent.addView(suggestions);
         summary.setOnClickListener(view -> question.setText(R.string.chat_suggest_summary_question));
         numbers.setOnClickListener(view -> question.setText(R.string.chat_suggest_numbers_question));
-        MaterialButton send = new MaterialButton(requireContext());
+        MaterialButton send = addActionButton(R.string.chat_send);
         send.setId(R.id.chat_send);
-        send.setText(R.string.chat_send);
-        send.setFilterTouchesWhenObscured(true);
-        binding.toolActions.addView(send);
         send.setOnClickListener(view -> {
             String message = question.getText() == null ? "" : question.getText().toString().trim();
             if (message.isEmpty()) {
@@ -65,9 +68,9 @@ public final class ChatBottomSheetDialog extends ToolSheet {
             }
             inputLayout.setError(null);
             messages.removeView(guidance);
-            TextView user = addText(messages, message, 15, true);
+            TextView user = addBubble(messages, message, true);
             user.setContentDescription(getString(R.string.chat_your_question, message));
-            TextView answer = addText(messages, "", 14, false);
+            TextView answer = addBubble(messages, "", false);
             askAi(Collections.singletonList(source), "Trả lời câu hỏi sau dựa trên tài liệu: "
                     + message, answer, send);
             question.setText("");
@@ -75,5 +78,27 @@ public final class ChatBottomSheetDialog extends ToolSheet {
                 if (binding != null) binding.toolScroll.fullScroll(android.view.View.FOCUS_DOWN);
             });
         });
+    }
+
+    private TextView addBubble(LinearLayout parent, String content, boolean isUser) {
+        TextView bubble = new TextView(requireContext());
+        bubble.setText(content);
+        bubble.setTextSize(isUser ? 14.5f : 14f);
+        bubble.setBackgroundResource(isUser ? R.drawable.bg_bubble_user : R.drawable.bg_bubble_ai);
+        bubble.setTextColor(requireContext().getColor(
+                isUser ? R.color.on_accent : R.color.workspace_text));
+        bubble.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.gravity = isUser ? Gravity.END : Gravity.START;
+        params.topMargin = dp(6);
+        params.bottomMargin = dp(2);
+        if (isUser) {
+            params.setMarginStart(dp(36));
+        } else {
+            params.setMarginEnd(dp(36));
+        }
+        parent.addView(bubble, params);
+        return bubble;
     }
 }

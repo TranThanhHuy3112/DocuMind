@@ -4,8 +4,6 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +14,9 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.example.appdt.R;
 import com.example.appdt.databinding.DialogCreatePostBinding;
@@ -24,14 +25,12 @@ import com.example.appdt.model.PostAttachment;
 import com.example.appdt.model.PostCategory;
 import com.example.appdt.model.PostModel;
 import com.example.appdt.repository.CommunityRepository;
+import com.example.appdt.utils.AppExecutors;
 import com.example.appdt.utils.DocumentPicker;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.snackbar.Snackbar;
-
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public final class CreatePostDialog extends BottomSheetDialogFragment {
     private static final String STATE_URI = "attachment_uri";
@@ -42,8 +41,6 @@ public final class CreatePostDialog extends BottomSheetDialogFragment {
     private DialogCreatePostBinding binding;
     private PostAttachment attachment;
     private int categoryIndex;
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService metadataExecutor = Executors.newSingleThreadExecutor();
     private final ActivityResultLauncher<String[]> picker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), this::onAttachmentChosen);
 
@@ -56,6 +53,15 @@ public final class CreatePostDialog extends BottomSheetDialogFragment {
 
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         super.onViewCreated(view, state);
+        ViewCompat.setAccessibilityHeading(binding.createPostHeading, true);
+        final int baseBottomPadding = view.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(view, (target, insets) -> {
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime()
+                    | WindowInsetsCompat.Type.navigationBars());
+            target.setPadding(target.getPaddingLeft(), target.getPaddingTop(),
+                    target.getPaddingRight(), Math.max(baseBottomPadding, ime.bottom));
+            return insets;
+        });
         if (state != null) {
             categoryIndex = state.getInt(STATE_CATEGORY, 0);
             String uri = state.getString(STATE_URI);
@@ -84,7 +90,7 @@ public final class CreatePostDialog extends BottomSheetDialogFragment {
     }
 
     private void onAttachmentChosen(Uri uri) {
-        if (uri == null || !isAdded() || metadataExecutor.isShutdown()) return;
+        if (uri == null || !isAdded()) return;
         if (!DocumentPicker.isAllowedPickedUri(uri)) {
             if (binding != null) {
                 Snackbar.make(binding.getRoot(), R.string.unsupported_document,
@@ -95,9 +101,9 @@ public final class CreatePostDialog extends BottomSheetDialogFragment {
         Context app = requireContext().getApplicationContext();
         ContentResolver resolver = app.getContentResolver();
         String fallbackName = getString(R.string.unnamed_document);
-        metadataExecutor.execute(() -> {
+        AppExecutors.io(() -> {
             DocumentModel metadata = DocumentPicker.readMetadata(resolver, uri, fallbackName);
-            main.post(() -> {
+            AppExecutors.postMain(() -> {
                 if (binding == null) return;
                 attachment = new PostAttachment(uri, metadata.getName(), metadata.getMimeType());
                 showAttachmentName();
@@ -121,7 +127,10 @@ public final class CreatePostDialog extends BottomSheetDialogFragment {
                 ? getString(R.string.community_post_required) : null);
         binding.postContentLayout.setError(content.isEmpty()
                 ? getString(R.string.community_post_required) : null);
-        if (title.isEmpty() || content.isEmpty()) return;
+        if (title.isEmpty() || title.length() > CommunityRepository.MAX_TITLE
+                || content.isEmpty() || content.length() > CommunityRepository.MAX_CONTENT) {
+            return;
+        }
         if (attachment != null && !CommunityRepository.getInstance().supportsSharedAttachments()) {
             Snackbar.make(binding.getRoot(), R.string.community_attachment_unavailable,
                     Snackbar.LENGTH_LONG).show();
@@ -160,19 +169,11 @@ public final class CreatePostDialog extends BottomSheetDialogFragment {
         BottomSheetBehavior.from(sheet).setState(BottomSheetBehavior.STATE_EXPANDED);
         if (dialog.getWindow() != null) {
             dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            dialog.getWindow().setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
     }
 
     @Override public void onDestroyView() {
-        main.removeCallbacksAndMessages(null);
         binding = null;
         super.onDestroyView();
-    }
-
-    @Override public void onDestroy() {
-        metadataExecutor.shutdownNow();
-        super.onDestroy();
     }
 }

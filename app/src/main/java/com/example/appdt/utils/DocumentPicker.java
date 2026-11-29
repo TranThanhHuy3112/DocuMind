@@ -74,7 +74,7 @@ public final class DocumentPicker {
     }
 
     public static boolean keepReadPermission(ContentResolver resolver, Uri uri) {
-        if (!"content".equals(uri.getScheme())) return false;
+        if (!"content".equalsIgnoreCase(uri.getScheme())) return false;
         try {
             resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             return true;

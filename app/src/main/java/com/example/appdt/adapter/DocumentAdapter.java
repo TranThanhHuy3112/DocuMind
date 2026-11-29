@@ -12,7 +12,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.appdt.R;
 import com.example.appdt.utils.DocumentSizeFormatter;
 import com.example.appdt.databinding.ItemDocumentBinding;
+import com.example.appdt.model.DisplayDensity;
 import com.example.appdt.model.DocumentModel;
+import com.example.appdt.repository.SettingsRepository;
 import com.example.appdt.utils.DensityStyler;
 
 import java.util.Locale;
@@ -37,6 +39,7 @@ public final class DocumentAdapter extends ListAdapter<DocumentModel, DocumentAd
             };
 
     private final OnDeleteListener deleteListener;
+    private DisplayDensity density;
 
     public DocumentAdapter(OnDeleteListener deleteListener) {
         super(DIFF);
@@ -46,9 +49,12 @@ public final class DocumentAdapter extends ListAdapter<DocumentModel, DocumentAd
     @NonNull
     @Override
     public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (density == null) {
+            density = new SettingsRepository(parent.getContext()).getDisplayDensity();
+        }
         ItemDocumentBinding binding = ItemDocumentBinding.inflate(
                 LayoutInflater.from(parent.getContext()), parent, false);
-        DensityStyler.applyCard(binding.getRoot(), 10, 6);
+        DensityStyler.applyCard(binding.getRoot(), density, 10, 6);
         return new Holder(binding);
     }
 

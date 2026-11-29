@@ -125,12 +125,12 @@ public final class TabularData {
     }
 
     public static BigDecimal number(String raw, NumberStyle style) {
-        if (raw.length() > 256) return null;
+        if (raw == null || raw.length() > 256) return null;
         String value = raw.trim().replace('\u2212', '-').replace('\u00A0', ' ');
+        boolean parentheses = value.startsWith("(") && value.endsWith(")");
+        if (parentheses) value = value.substring(1, value.length() - 1).trim();
         value = CURRENCY_PREFIX.matcher(value).replaceFirst("");
         value = CURRENCY_SUFFIX.matcher(value).replaceFirst("").trim();
-        boolean parentheses = value.startsWith("(") && value.endsWith(")");
-        if (parentheses) value = value.substring(1, value.length() - 1);
         Pattern number = style == NumberStyle.DOT_DECIMAL ? DOT_NUMBER : COMMA_NUMBER;
         if (!number.matcher(value).matches()) return null;
         if (parentheses && (value.startsWith("-") || value.startsWith("+"))) return null;

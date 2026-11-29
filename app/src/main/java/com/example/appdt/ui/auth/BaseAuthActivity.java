@@ -8,12 +8,10 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.example.appdt.repository.SettingsRepository;
+import com.example.appdt.utils.WindowInsetsHelper;
 import com.google.android.material.textfield.TextInputEditText;
 
 abstract class BaseAuthActivity extends AppCompatActivity {
@@ -25,14 +23,8 @@ abstract class BaseAuthActivity extends AppCompatActivity {
 
     @Override public void setContentView(View view) {
         super.setContentView(view);
-        ViewCompat.setOnApplyWindowInsetsListener(view, (target, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout()
-                    | WindowInsetsCompat.Type.ime());
-            target.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-            return WindowInsetsCompat.CONSUMED;
-        });
-        ViewCompat.requestApplyInsets(view);
+        WindowInsetsHelper.applySystemBarsAndIme(getWindow(), view,
+                SettingsRepository.isDarkMode(this));
     }
 
     protected static String value(TextInputEditText field) {

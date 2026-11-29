@@ -2,8 +2,6 @@ package com.example.appdt.ui.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.View;
 
 import androidx.annotation.Nullable;
@@ -38,7 +36,6 @@ public final class ResetPasswordActivity extends BaseAuthActivity {
         binding.resetEmail.setText(email);
         if (AuthRepository.isValidEmail(email)) {
             lastCheckedEmail = email;
-            viewModel.resumeResetCountdown(email);
         }
         binding.resetRequest.setOnClickListener(ignored -> requestLink());
         binding.resetBack.setOnClickListener(ignored -> {
@@ -48,20 +45,21 @@ public final class ResetPasswordActivity extends BaseAuthActivity {
             startActivity(intent);
             finish();
         });
-        binding.resetEmail.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence text, int start,
-                                                    int count, int after) { }
-            @Override public void onTextChanged(CharSequence text, int start,
-                                                int before, int count) {
-                binding.resetEmailLayout.setError(null);
-                binding.resetMessage.setVisibility(View.GONE);
-                email = text.toString().trim();
-                if (AuthRepository.isValidEmail(email) && !email.equals(lastCheckedEmail)) {
+        watch(binding.resetEmail, () -> {
+            binding.resetEmailLayout.setError(null);
+            binding.resetMessage.setVisibility(View.GONE);
+            email = value(binding.resetEmail).trim();
+            if (AuthRepository.isValidEmail(email)) {
+                if (!email.equals(lastCheckedEmail)) {
                     lastCheckedEmail = email;
                     viewModel.resumeResetCountdown(email);
                 }
+            } else {
+                lastCheckedEmail = "";
+                viewModel.stopCountdown();
+                secondsLeft = 0L;
+                renderControls();
             }
-            @Override public void afterTextChanged(Editable text) { }
         });
         viewModel.getCountdownTimeRemaining().observe(this, value -> {
             secondsLeft = value == null ? 0L : value;

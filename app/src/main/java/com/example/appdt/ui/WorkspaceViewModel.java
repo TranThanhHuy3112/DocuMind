@@ -19,6 +19,7 @@ import com.example.appdt.utils.DocumentPicker;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -105,40 +106,43 @@ public class WorkspaceViewModel extends ViewModel {
     }
 
     public void importDocuments(List<Uri> uris, ContentResolver resolver, String unnamedDocument) {
-        if (uris == null || uris.isEmpty() || documentExecutor.isShutdown()) return;
+        if (uris == null || uris.isEmpty() || cleared || documentExecutor.isShutdown()) return;
         documentExecutor.execute(() -> {
+            List<DocumentModel> metadataBatch = new ArrayList<>();
+            boolean hasInvalidUri = false;
             for (Uri uri : uris) {
-                if (Thread.currentThread().isInterrupted()) return;
+                if (cleared || Thread.currentThread().isInterrupted()) return;
                 if (!DocumentPicker.isAllowedPickedUri(uri)) {
-                    mainHandler.post(() -> {
-                        if (documentExecutor.isShutdown()) return;
-                        importFeedback.setValue(
-                                new ImportFeedback(R.string.unsupported_document, null, false));
-                    });
+                    hasInvalidUri = true;
                     continue;
                 }
-                DocumentModel document = DocumentPicker.readMetadata(resolver, uri, unnamedDocument);
-                if (Thread.currentThread().isInterrupted()) return;
-                mainHandler.post(() -> {
-                    if (documentExecutor.isShutdown()) return;
+                metadataBatch.add(DocumentPicker.readMetadata(resolver, uri, unnamedDocument));
+            }
+            if (cleared || Thread.currentThread().isInterrupted()) return;
+            final boolean invalidUriSeen = hasInvalidUri;
+            mainHandler.post(() -> {
+                if (cleared || documentExecutor.isShutdown()) return;
+                ImportFeedback finalFeedback = invalidUriSeen
+                        ? new ImportFeedback(R.string.unsupported_document, null, false) : null;
+                for (DocumentModel document : metadataBatch) {
                     if (!DocumentPicker.isSupported(document)) {
-                        importFeedback.setValue(
-                                new ImportFeedback(R.string.unsupported_document, null, false));
-                        return;
+                        finalFeedback = new ImportFeedback(R.string.unsupported_document, null, false);
+                        continue;
                     }
                     WorkspaceRepository.AddResult result = addDocument(document, resolver);
                     if (result == WorkspaceRepository.AddResult.ADDED) {
                         DocumentPicker.keepReadPermission(resolver, Uri.parse(document.getPath()));
-                        importFeedback.setValue(new ImportFeedback(
-                                R.string.document_added, document.getName(), true));
+                        finalFeedback = new ImportFeedback(
+                                R.string.document_added, document.getName(), true);
                     } else {
-                        importFeedback.setValue(new ImportFeedback(
+                        finalFeedback = new ImportFeedback(
                                 result == WorkspaceRepository.AddResult.DUPLICATE
                                         ? R.string.duplicate_document : R.string.workspace_full,
-                                null, false));
+                                null, false);
                     }
-                });
-            }
+                }
+                if (finalFeedback != null) importFeedback.setValue(finalFeedback);
+            });
         });
     }
 
@@ -152,7 +156,7 @@ public class WorkspaceViewModel extends ViewModel {
         String id = document.getId();
         Uri uri = Uri.parse(document.getPath());
         if (!DocumentPicker.isReadableUri(repository.getAppContext(), uri)) {
-            mainHandler.post(() -> repository.markFailed(id));
+            postIfActive(() -> repository.markFailed(id));
             return;
         }
         try (InputStream input = resolver.openInputStream(uri)) {
@@ -162,7 +166,7 @@ public class WorkspaceViewModel extends ViewModel {
             int lastProgress = 0;
             int count;
             while ((count = input.read(buffer)) != -1) {
-                if (Thread.currentThread().isInterrupted()) return;
+                if (cleared || Thread.currentThread().isInterrupted()) return;
                 read += count;
                 if (read > MAX_READ_BYTES) {
                     throw new IOException("Document stream exceeds maximum size");
@@ -170,28 +174,39 @@ public class WorkspaceViewModel extends ViewModel {
                 if (document.getSize() > 0L) {
                     int progress = Math.min(90,
                             (int) Math.round((double) read * 90 / document.getSize()));
-                    if (progress > lastProgress) {
+                    if (progress >= lastProgress + 10 || (progress >= 90 && lastProgress < 90)) {
                         lastProgress = progress;
                         postProgress(id, progress);
                     }
                 }
             }
-            if (Thread.currentThread().isInterrupted()) return;
+            if (cleared || Thread.currentThread().isInterrupted()) return;
             if (lastProgress < 90) postProgress(id, 90);
-            if (!Thread.currentThread().isInterrupted()) postProgress(id, 100);
+            if (!cleared && !Thread.currentThread().isInterrupted()) postProgress(id, 100);
         } catch (IOException | SecurityException error) {
-            mainHandler.post(() -> repository.markFailed(id));
+            postIfActive(() -> repository.markFailed(id));
         } finally {
             documentJobs.remove(id);
         }
     }
 
     private void postProgress(String id, int progress) {
-        mainHandler.post(() -> repository.updateProgress(id, progress));
+        postIfActive(() -> repository.updateProgress(id, progress));
     }
+
+    private void postIfActive(Runnable action) {
+        if (!cleared) {
+            mainHandler.post(() -> {
+                if (!cleared) action.run();
+            });
+        }
+    }
+
+    private volatile boolean cleared;
 
     @Override
     protected void onCleared() {
+        cleared = true;
         for (Future<?> job : documentJobs.values()) {
             job.cancel(true);
         }

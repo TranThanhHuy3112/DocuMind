@@ -8,8 +8,11 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.appdt.R;
 import com.example.appdt.databinding.ItemRecentActivityBinding;
+import com.example.appdt.model.DisplayDensity;
 import com.example.appdt.model.RecentActivityModel;
+import com.example.appdt.repository.SettingsRepository;
 import com.example.appdt.utils.DensityStyler;
 
 public final class RecentActivityAdapter extends
@@ -32,6 +35,8 @@ public final class RecentActivityAdapter extends
                 }
             };
 
+    private DisplayDensity density;
+
     public RecentActivityAdapter() {
         super(DIFF);
     }
@@ -39,9 +44,12 @@ public final class RecentActivityAdapter extends
     @NonNull
     @Override
     public ActivityViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (density == null) {
+            density = new SettingsRepository(parent.getContext()).getDisplayDensity();
+        }
         ItemRecentActivityBinding binding = ItemRecentActivityBinding.inflate(
                 LayoutInflater.from(parent.getContext()), parent, false);
-        DensityStyler.applyActivityRow(binding.getRoot());
+        DensityStyler.applyCard(binding.getRoot(), density, 8, 6);
         return new ActivityViewHolder(binding);
     }
 
@@ -59,6 +67,7 @@ public final class RecentActivityAdapter extends
         }
 
         void bind(RecentActivityModel item) {
+            binding.activityIcon.setImageResource(R.drawable.ic_doc_logo);
             binding.activityTitle.setText(item.getTitle());
             binding.activityDetail.setText(item.getDetail());
             binding.activityTime.setText(item.getTimeLabel());

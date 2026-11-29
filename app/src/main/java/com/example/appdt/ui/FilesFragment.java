@@ -1,17 +1,13 @@
 package com.example.appdt.ui;
 
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -28,9 +24,8 @@ import com.example.appdt.model.DocumentModel;
 import com.example.appdt.model.ToolKind;
 import com.example.appdt.repository.WorkspaceRepository;
 import com.example.appdt.ui.tools.DocumentTools;
+import com.example.appdt.utils.ConfirmDialog;
 import com.example.appdt.utils.DocumentFilter;
-import com.example.appdt.utils.DocumentPicker;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
@@ -47,9 +42,7 @@ public class FilesFragment extends Fragment {
     private String query = "";
     private DocumentCategory selectedCategory;
     private boolean ascending = true;
-
-    private final ActivityResultLauncher<String[]> documentPicker = registerForActivityResult(
-            new ActivityResultContracts.OpenMultipleDocuments(), this::onDocumentsSelected);
+    private final DocumentImportHelper importHelper = new DocumentImportHelper(this);
 
     @Nullable
     @Override
@@ -75,14 +68,15 @@ public class FilesFragment extends Fragment {
             ascending = savedInstanceState.getBoolean(STATE_ASCENDING, true);
         }
         viewModel = new ViewModelProvider(requireActivity()).get(WorkspaceViewModel.class);
+        importHelper.bind(viewModel);
         adapter = new DocumentAdapter(this::confirmDelete);
         binding.documentsList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.documentsList.setAdapter(adapter);
-        binding.addFiles.setOnClickListener(ignored -> openDocumentPicker());
+        binding.addFiles.setOnClickListener(ignored -> importHelper.openPicker());
         setupSearchAndFilters();
         setupQuickActions();
         viewModel.getDocuments().observe(getViewLifecycleOwner(), this::renderDocuments);
-        viewModel.getImportFeedback().observe(getViewLifecycleOwner(), this::showImportFeedback);
+        viewModel.getImportFeedback().observe(getViewLifecycleOwner(), importHelper::showImportFeedback);
     }
 
     @Override
@@ -129,7 +123,9 @@ public class FilesFragment extends Fragment {
         binding.fileSort.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View item,
                                                  int position, long id) {
-                ascending = position == 0;
+                boolean next = position == 0;
+                if (next == ascending) return;
+                ascending = next;
                 refreshDocuments();
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
@@ -163,6 +159,12 @@ public class FilesFragment extends Fragment {
     private void renderDocuments(List<DocumentModel> documents) {
         binding.filesCount.setText(getString(R.string.files_count,
                 documents.size(), WorkspaceRepository.MAX_DOCUMENTS));
+        View[] dots = {binding.slotDot1, binding.slotDot2, binding.slotDot3,
+                binding.slotDot4, binding.slotDot5};
+        for (int i = 0; i < dots.length; i++) {
+            dots[i].setBackgroundResource(i < documents.size()
+                    ? R.drawable.bg_slot_dot_on : R.drawable.bg_slot_dot_off);
+        }
         binding.quickChat.setEnabled(viewModel.hasReadyDocumentFor(ToolKind.CHAT));
         binding.quickAnalyze.setEnabled(viewModel.hasReadyDocumentFor(ToolKind.ANALYZE));
         binding.quickVideo.setEnabled(viewModel.hasReadyDocumentFor(ToolKind.TRANSCRIBE));
@@ -180,50 +182,13 @@ public class FilesFragment extends Fragment {
         if (documents != null) renderDocuments(documents);
     }
 
-    private void openDocumentPicker() {
-        List<DocumentModel> current = viewModel.getDocuments().getValue();
-        if (current != null && current.size() >= WorkspaceRepository.MAX_DOCUMENTS) {
-            showMessage(R.string.workspace_full);
-            return;
-        }
-        documentPicker.launch(DocumentPicker.mimeTypes());
-    }
-
-    private void onDocumentsSelected(List<Uri> uris) {
-        if (uris == null || uris.isEmpty() || !isAdded()) return;
-        viewModel.importDocuments(uris,
-                requireContext().getApplicationContext().getContentResolver(),
-                getString(R.string.unnamed_document));
-    }
-
-    private void showImportFeedback(@Nullable WorkspaceViewModel.ImportFeedback feedback) {
-        if (feedback == null || binding == null) return;
-        String text = feedback.documentName != null
-                ? getString(feedback.messageRes, feedback.documentName)
-                : getString(feedback.messageRes);
-        Snackbar.make(binding.getRoot(), text,
-                feedback.shortDuration ? Snackbar.LENGTH_SHORT : Snackbar.LENGTH_LONG).show();
-        viewModel.clearImportFeedback();
-    }
-
     private void confirmDelete(DocumentModel document) {
         if (deleteDialog != null && deleteDialog.isShowing()) deleteDialog.dismiss();
-        deleteDialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.delete_confirm_title)
-                .setMessage(getString(R.string.delete_confirm_message, document.getName()))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete,
-                        (dialog, which) -> viewModel.removeDocument(document.getId()))
-                .create();
-        deleteDialog.setOnShowListener(ignored -> {
-            Button positive = deleteDialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            if (positive != null) positive.setFilterTouchesWhenObscured(true);
-        });
-        deleteDialog.show();
-    }
-
-    private void showMessage(int message) {
-        if (binding != null) Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_LONG).show();
+        deleteDialog = ConfirmDialog.showDestructive(requireContext(),
+                R.string.delete_confirm_title,
+                getString(R.string.delete_confirm_message, document.getName()),
+                R.string.delete,
+                () -> viewModel.removeDocument(document.getId()));
     }
 
     @Override

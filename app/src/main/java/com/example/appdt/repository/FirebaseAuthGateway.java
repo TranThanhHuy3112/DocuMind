@@ -44,13 +44,9 @@ final class FirebaseAuthGateway {
                                       String confirmation) {
         String name = fullName == null ? "" : fullName.trim();
         String address = AuthRepository.normalizeEmail(email);
-        if (name.isEmpty() || name.length() > 80) return AuthResult.error(AuthResult.Error.NAME_REQUIRED);
-        if (!Patterns.EMAIL_ADDRESS.matcher(address).matches())
-            return AuthResult.error(AuthResult.Error.INVALID_EMAIL);
-        if (!AuthRepository.isStrongPassword(password))
-            return AuthResult.error(AuthResult.Error.WEAK_PASSWORD);
-        if (!password.equals(confirmation))
-            return AuthResult.error(AuthResult.Error.PASSWORD_MISMATCH);
+        AuthResult.Error inputError = AuthRepository.validateRegistrationInput(
+                name, address, password, confirmation);
+        if (inputError != null) return AuthResult.error(inputError);
         try {
             FirebaseUser user = Tasks.await(auth.createUserWithEmailAndPassword(address, password),
                     30, TimeUnit.SECONDS).getUser();
@@ -111,12 +107,7 @@ final class FirebaseAuthGateway {
             long expiresAt = storeDeadline(uid, EMAIL_RESEND_COOLDOWN_MS);
             return AuthResult.success(new OtpChallenge(AuthRepository.normalizeEmail(email), null, expiresAt));
         } catch (Exception error) {
-            AuthResult.Error kind = map(error);
-            if (kind == AuthResult.Error.OTP_LOCKED) {
-                long retryAt = storeDeadline("verify_lock_" + uid, TOO_MANY_REQUESTS_LOCK_MS);
-                return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, retryAt);
-            }
-            return AuthResult.error(kind);
+            return tooManyRequestsOrFailure(error, "verify_lock_" + uid);
         }
     }
 
@@ -160,13 +151,17 @@ final class FirebaseAuthGateway {
                 long expiresAt = storeDeadline("reset_" + address, EMAIL_RESEND_COOLDOWN_MS);
                 return AuthResult.success(new OtpChallenge(address, null, expiresAt));
             }
-            AuthResult.Error kind = map(error);
-            if (kind == AuthResult.Error.OTP_LOCKED) {
-                long retryAt = storeDeadline("reset_lock_" + address, TOO_MANY_REQUESTS_LOCK_MS);
-                return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, retryAt);
-            }
-            return AuthResult.error(kind);
+            return tooManyRequestsOrFailure(error, "reset_lock_" + address);
         }
+    }
+
+    private <T> AuthResult<T> tooManyRequestsOrFailure(Exception error, String lockKey) {
+        AuthResult.Error kind = map(error);
+        if (kind == AuthResult.Error.OTP_LOCKED) {
+            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0,
+                    storeDeadline(lockKey, TOO_MANY_REQUESTS_LOCK_MS));
+        }
+        return AuthResult.error(kind);
     }
 
     AuthResult<UserModel> completeReset(String email, String code, String password,
@@ -195,7 +190,7 @@ final class FirebaseAuthGateway {
                 && !DocuMindApplication.PROCESS_BOOT_ID.equals(session.getString("boot_id", ""))) {
             if (user.isEmailVerified()) {
                 auth.signOut();
-                session.edit().remove("boot_id").commit();
+                session.edit().remove("boot_id").commit(); // SEC-005: durable session clear
                 return null;
             }
         }
@@ -211,7 +206,7 @@ final class FirebaseAuthGateway {
     }
 
     void logout() {
-        session.edit().remove("remember").remove("boot_id").commit();
+        session.edit().remove("remember").remove("boot_id").commit(); // SEC-005: durable logout
         auth.signOut();
     }
 
@@ -221,32 +216,28 @@ final class FirebaseAuthGateway {
             callback.accept(false);
             return;
         }
+        String email = user.getEmail() == null ? "" : AuthRepository.normalizeEmail(user.getEmail());
         firestore.collection("users").document(user.getUid())
                 .update("fullName", name)
-                .addOnSuccessListener(ignored -> syncAuthDisplayName(user, name, callback))
-                .addOnFailureListener(error -> {
+                .continueWithTask(task -> {
+                    if (task.isSuccessful()) {
+                        return user.updateProfile(new UserProfileChangeRequest.Builder()
+                                .setDisplayName(name).build());
+                    }
+                    Exception error = task.getException();
                     if (error instanceof FirebaseFirestoreException
                             && ((FirebaseFirestoreException) error).getCode()
                             == FirebaseFirestoreException.Code.NOT_FOUND) {
-                        String email = user.getEmail() == null
-                                ? "" : AuthRepository.normalizeEmail(user.getEmail());
-                        firestore.collection("users").document(user.getUid())
+                        return firestore.collection("users").document(user.getUid())
                                 .set(new Profile(name, email, System.currentTimeMillis()))
-                                .addOnSuccessListener(created ->
-                                        syncAuthDisplayName(user, name, callback))
-                                .addOnFailureListener(ignored -> callback.accept(false));
-                    } else {
-                        callback.accept(false);
+                                .onSuccessTask(ignored -> user.updateProfile(
+                                        new UserProfileChangeRequest.Builder()
+                                                .setDisplayName(name).build()));
                     }
-                });
-    }
-
-    private static void syncAuthDisplayName(FirebaseUser user, String name,
-                                            Consumer<Boolean> callback) {
-        user.updateProfile(new UserProfileChangeRequest.Builder().setDisplayName(name).build())
-                .addOnSuccessListener(ignored -> user.getIdToken(true)
-                        .addOnCompleteListener(token -> callback.accept(token.isSuccessful())))
-                .addOnFailureListener(ignored -> callback.accept(false));
+                    throw error != null ? error : new IllegalStateException("Profile update failed");
+                })
+                .onSuccessTask(ignored -> user.getIdToken(true))
+                .addOnCompleteListener(task -> callback.accept(task.isSuccessful()));
     }
 
     long expiresAt(String email) {

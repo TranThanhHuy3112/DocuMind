@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,9 +20,9 @@ import com.example.appdt.model.PostAttachment;
 import com.example.appdt.model.PostModel;
 import com.example.appdt.repository.CommunityRepository;
 import com.example.appdt.utils.CommunityShare;
+import com.example.appdt.utils.ConfirmDialog;
 import com.example.appdt.utils.DocumentPicker;
 import com.google.android.material.snackbar.Snackbar;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
 
@@ -60,18 +59,11 @@ public final class CommunityFragment extends Fragment {
             @Override public void onAttachment(PostModel post) { openAttachment(post); }
             @Override public void onDelete(PostModel post) {
                 if (deleteDialog != null && deleteDialog.isShowing()) deleteDialog.dismiss();
-                deleteDialog = new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.community_delete_confirm)
-                        .setMessage(post.getTitle())
-                        .setNegativeButton(R.string.cancel, null)
-                        .setPositiveButton(R.string.delete, (dialog, which) ->
-                                repository.removePost(post.getId()))
-                        .create();
-                deleteDialog.setOnShowListener(ignored -> {
-                    Button positive = deleteDialog.getButton(AlertDialog.BUTTON_POSITIVE);
-                    if (positive != null) positive.setFilterTouchesWhenObscured(true);
-                });
-                deleteDialog.show();
+                deleteDialog = ConfirmDialog.showDestructive(requireContext(),
+                        R.string.community_delete_confirm,
+                        post.getTitle(),
+                        R.string.delete,
+                        () -> repository.removePost(post.getId()));
             }
         });
         binding.communityPosts.setLayoutManager(new LinearLayoutManager(requireContext()));

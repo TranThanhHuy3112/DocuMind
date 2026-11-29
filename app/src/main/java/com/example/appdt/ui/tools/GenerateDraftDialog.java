@@ -38,11 +38,9 @@ public final class GenerateDraftDialog extends ToolSheet {
         TextView body = addText(binding.toolContent,
                 getString(R.string.draft_ready), 15, false);
         body.setId(R.id.draft_result);
-        MaterialButton copy = new MaterialButton(requireContext());
+        MaterialButton copy = addActionButton(R.string.draft_copy);
         copy.setId(R.id.draft_copy);
-        copy.setText(R.string.draft_copy);
         copy.setEnabled(false);
-        copy.setFilterTouchesWhenObscured(true);
         Runnable restoreChoices = () -> {
             outline.setEnabled(true);
             report.setEnabled(true);
@@ -62,7 +60,6 @@ public final class GenerateDraftDialog extends ToolSheet {
                             + "giữ nguyên số liệu và chỉ ra phần còn thiếu dữ liệu.", body, report,
                     () -> copy.setEnabled(true), restoreChoices);
         });
-        binding.toolActions.addView(copy);
         copy.setOnClickListener(view ->
                 copySensitiveText(R.string.draft_title, body.getText(), R.string.draft_copied));
     }

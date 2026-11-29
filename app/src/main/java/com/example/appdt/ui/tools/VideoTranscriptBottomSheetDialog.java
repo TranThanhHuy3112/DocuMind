@@ -22,15 +22,10 @@ public final class VideoTranscriptBottomSheetDialog extends ToolSheet {
         TextView body = addText(binding.toolContent, getString(R.string.transcript_ready), 15, false);
         body.setId(R.id.transcript_text);
         body.setLineSpacing(dp(7), 1f);
-        MaterialButton copy = new MaterialButton(requireContext());
+        MaterialButton transcribe = addActionButton(R.string.transcript_start);
+        MaterialButton copy = addActionButton(R.string.copy_transcript);
         copy.setId(R.id.transcript_copy);
-        copy.setText(R.string.copy_transcript);
         copy.setEnabled(false);
-        copy.setFilterTouchesWhenObscured(true);
-        MaterialButton transcribe = new MaterialButton(requireContext());
-        transcribe.setText(R.string.transcript_start);
-        transcribe.setFilterTouchesWhenObscured(true);
-        binding.toolActions.addView(transcribe);
         transcribe.setOnClickListener(view -> {
             copy.setEnabled(false);
             askAi(Collections.singletonList(source),
@@ -38,7 +33,6 @@ public final class VideoTranscriptBottomSheetDialog extends ToolSheet {
                             + "Không mô tả cảnh không liên quan đến lời nói.", body, transcribe,
                     () -> copy.setEnabled(true));
         });
-        binding.toolActions.addView(copy);
         copy.setOnClickListener(view -> copySensitiveText(
                 R.string.transcript_title, body.getText(), R.string.transcript_copied));
     }

@@ -48,9 +48,27 @@ public final class PostModel {
                 attachment, updated, helpfulVoters, own);
     }
 
+    public PostModel withoutComment(String commentId) {
+        List<CommentModel> updated = new ArrayList<>(comments.size());
+        for (CommentModel c : comments) {
+            if (!c.getId().equals(commentId)) updated.add(c);
+        }
+        return updated.size() == comments.size() ? this : new PostModel(
+                id, title, category, author, createdAt, content,
+                attachment, updated, helpfulVoters, own);
+    }
+
     public PostModel withHelpfulVote(String userId) {
         Set<String> updated = new HashSet<>(helpfulVoters);
         updated.add(userId);
+        return new PostModel(id, title, category, author, createdAt, content,
+                attachment, comments, updated, own);
+    }
+
+    public PostModel withoutHelpfulVote(String userId) {
+        if (!helpfulVoters.contains(userId)) return this;
+        Set<String> updated = new HashSet<>(helpfulVoters);
+        updated.remove(userId);
         return new PostModel(id, title, category, author, createdAt, content,
                 attachment, comments, updated, own);
     }

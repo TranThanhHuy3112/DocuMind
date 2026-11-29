@@ -1,21 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="workspace_background">#F5F7FB</color>
+    <color name="workspace_background">#ECE6F0</color>
+    <color name="workspace_background_soft">#F6F2F8</color>
     <color name="workspace_surface">#FFFFFF</color>
-    <color name="workspace_surface_variant">#F0F3F9</color>
-    <color name="workspace_text">#172033</color>
-    <color name="workspace_muted">#667085</color>
-    <color name="workspace_outline">#E3E8F1</color>
+    <color name="workspace_surface_variant">#EFE8F3</color>
+    <color name="workspace_text">#1C1829</color>
+    <color name="workspace_muted">#686277</color>
+    <color name="workspace_outline">#DED6E4</color>
     <color name="workspace_success">#16845B</color>
     <color name="workspace_error">#C1485A</color>
     <color name="on_accent">#FFFFFF</color>
-    <color name="accent_purple">#5148D9</color>
-    <color name="accent_purple_container">#EEEAFE</color>
-    <color name="accent_blue">#245CC5</color>
-    <color name="accent_blue_container">#E7EEFF</color>
-    <color name="accent_green">#146C48</color>
-    <color name="accent_green_container">#DDF5E8</color>
-    <color name="accent_pink">#A83472</color>
-    <color name="accent_pink_container">#FCE5F1</color>
+
+    <color name="accent_purple">#4B3FC9</color>
+    <color name="accent_purple_container">#E4E0FB</color>
+    <color name="accent_blue">#1F63C6</color>
+    <color name="accent_blue_container">#DDE9FB</color>
+    <color name="accent_green">#17744A</color>
+    <color name="accent_green_container">#D8F1E4</color>
+    <color name="accent_pink">#B2306B</color>
+    <color name="accent_pink_container">#FBE0EC</color>
     <color name="accent_orange">#995000</color>
     <color name="accent_orange_container">#FFF0DD</color>
+
+    <color name="hero_gradient_start">#5B4EE6</color>
+    <color name="hero_gradient_mid">#4B3FC9</color>
+    <color name="hero_gradient_end">#2A216E</color>
+    <color name="auth_hero_glass">#29FFFFFF</color>
+    <color name="auth_hero_glass_stroke">#40FFFFFF</color>
+    <color name="auth_hero_orb">#1FFFFFFF</color>
+    <color name="nav_glass_surface">#EBFFFFFF</color>
+    <color name="nav_glass_outline">#D9D4E2F0</color>
+    <color name="pwm_weak">#C1485A</color>
+    <color name="pwm_fair">#B45309</color>
+    <color name="pwm_strong">#16845B</color>
+    <color name="pwm_very_strong">#4B3FC9</color>
 </resources>

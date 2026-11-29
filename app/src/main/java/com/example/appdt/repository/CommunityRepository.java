@@ -49,10 +49,10 @@ public final class CommunityRepository {
         activeListeners = 0;
         listenerEpoch++;
         activeUid = uid;
-        localData = LocalDataStore.forAccount(context, uid);
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (!AuthRepository.usesLocalTestStore() && user != null
                 && uid.equals(user.getUid()) && user.isEmailVerified()) {
+            localData = null;
             loading = false;
             posts.setValue(Collections.emptyList());
             cloud = new CloudCommunityStore(uid, message -> {
@@ -62,6 +62,7 @@ public final class CommunityRepository {
                 posts.setValue(posts.getValue());
             });
         } else {
+            localData = LocalDataStore.forAccount(context, uid);
             loading = false;
             List<PostModel> saved = localData.loadPosts();
             posts.setValue(saved == null ? initialPosts() : saved);
@@ -112,22 +113,31 @@ public final class CommunityRepository {
                 || cleanContent.isEmpty() || cleanContent.length() > MAX_CONTENT
                 || category == null) return null;
         if (cloud != null && attachment != null) return null;
+        String authorName = "Bạn";
+        if (cloud != null) {
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            String display = user == null || user.getDisplayName() == null
+                    ? "" : user.getDisplayName().trim();
+            if (user == null || display.isEmpty()) {
+                error.setValue("Không thể đăng bài. Vui lòng kiểm tra tài khoản.");
+                return null;
+            }
+            authorName = display;
+        }
         String id = cloud == null ? UUID.randomUUID().toString()
                 : activeUid + "_" + UUID.randomUUID();
         PostModel post = new PostModel(id, cleanTitle, category,
-                "Bạn", System.currentTimeMillis(), cleanContent, attachment,
+                authorName, System.currentTimeMillis(), cleanContent, attachment,
                 Collections.emptyList(), Collections.emptySet(), true);
         List<PostModel> current = posts.getValue();
-        List<PostModel> rollbackSnapshot = cloud == null || current == null
-                ? null : Collections.unmodifiableList(new ArrayList<>(current));
         List<PostModel> updated = new ArrayList<>();
         updated.add(post);
         if (current != null) updated.addAll(current);
         posts.setValue(Collections.unmodifiableList(updated));
         savePosts(updated);
-        if (cloud != null && rollbackSnapshot != null) {
+        if (cloud != null) {
             long epoch = listenerEpoch;
-            cloud.add(post, () -> rollback(epoch, rollbackSnapshot));
+            cloud.add(post, () -> rollbackAdd(epoch, id));
         }
         return post;
     }
@@ -135,15 +145,23 @@ public final class CommunityRepository {
     public synchronized boolean addComment(String postId, String content) {
         String cleanContent = content == null ? "" : content.trim();
         if (cleanContent.isEmpty() || cleanContent.length() > MAX_COMMENT) return false;
-        List<PostModel> current = posts.getValue();
-        List<PostModel> rollbackSnapshot = cloud == null || current == null
-                ? null : Collections.unmodifiableList(new ArrayList<>(current));
-        CommentModel comment = new CommentModel(UUID.randomUUID().toString(), "Bạn",
+        String authorName = "Bạn";
+        if (cloud != null) {
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            String display = user == null || user.getDisplayName() == null
+                    ? "" : user.getDisplayName().trim();
+            if (user == null || display.isEmpty()) {
+                error.setValue("Không thể gửi bình luận. Vui lòng kiểm tra tài khoản.");
+                return false;
+            }
+            authorName = display;
+        }
+        CommentModel comment = new CommentModel(UUID.randomUUID().toString(), authorName,
                 cleanContent, System.currentTimeMillis());
         boolean added = replace(postId, post -> post.withComment(comment));
-        if (added && cloud != null && rollbackSnapshot != null) {
+        if (added && cloud != null) {
             long epoch = listenerEpoch;
-            cloud.comment(postId, comment, () -> rollback(epoch, rollbackSnapshot));
+            cloud.comment(postId, comment, () -> rollbackComment(epoch, postId, comment.getId()));
         }
         return added;
     }
@@ -151,14 +169,11 @@ public final class CommunityRepository {
     public synchronized boolean markHelpful(String postId, String userId) {
         if (userId == null || userId.trim().isEmpty() || userId.length() > 128) return false;
         if (cloud != null && !activeUid.equals(userId)) return false;
-        List<PostModel> current = posts.getValue();
-        List<PostModel> rollbackSnapshot = cloud == null || current == null
-                ? null : Collections.unmodifiableList(new ArrayList<>(current));
         boolean added = replace(postId, post -> post.hasVoted(userId) ? null
                 : post.withHelpfulVote(userId));
-        if (added && cloud != null && rollbackSnapshot != null) {
+        if (added && cloud != null) {
             long epoch = listenerEpoch;
-            cloud.vote(postId, () -> rollback(epoch, rollbackSnapshot));
+            cloud.vote(postId, () -> rollbackVote(epoch, postId, userId));
         }
         return added;
     }
@@ -167,24 +182,90 @@ public final class CommunityRepository {
         if (cloud != null && (activeUid == null || !postId.startsWith(activeUid + "_"))) return false;
         List<PostModel> current = posts.getValue();
         if (current == null) return false;
-        List<PostModel> rollbackSnapshot = cloud == null
-                ? null : Collections.unmodifiableList(new ArrayList<>(current));
-        List<PostModel> updated = new ArrayList<>(current);
-        boolean removed = updated.removeIf(post -> post.getId().equals(postId));
-        if (removed) {
-            posts.setValue(Collections.unmodifiableList(updated));
-            savePosts(updated);
-            if (cloud != null && rollbackSnapshot != null) {
-                long epoch = listenerEpoch;
-                cloud.delete(postId, () -> rollback(epoch, rollbackSnapshot));
+        PostModel removedPost = null;
+        int removedIndex = -1;
+        List<PostModel> updated = new ArrayList<>(current.size());
+        for (int i = 0; i < current.size(); i++) {
+            PostModel item = current.get(i);
+            if (removedPost == null && item.getId().equals(postId)) {
+                removedPost = item;
+                removedIndex = i;
+            } else {
+                updated.add(item);
             }
         }
-        return removed;
+        if (removedPost != null) {
+            posts.setValue(Collections.unmodifiableList(updated));
+            savePosts(updated);
+            if (cloud != null) {
+                long epoch = listenerEpoch;
+                final PostModel restore = removedPost;
+                final int restoreAt = removedIndex;
+                cloud.delete(postId, () -> rollbackDelete(epoch, restore, restoreAt));
+            }
+            return true;
+        }
+        return false;
     }
 
-    private synchronized void rollback(long epoch, List<PostModel> snapshot) {
-        if (cloud == null || epoch != listenerEpoch) return;
-        posts.postValue(snapshot);
+    private void rollbackAdd(long epoch, String postId) {
+        com.example.appdt.utils.AppExecutors.postMain(() -> {
+            synchronized (this) {
+                if (cloud == null || epoch != listenerEpoch) return;
+                List<PostModel> current = posts.getValue();
+                if (current == null) return;
+                List<PostModel> updated = new ArrayList<>(current);
+                if (updated.removeIf(post -> post.getId().equals(postId))) {
+                    posts.setValue(Collections.unmodifiableList(updated));
+                }
+            }
+        });
+    }
+
+    private void rollbackComment(long epoch, String postId, String commentId) {
+        mutateAsyncRollback(epoch, postId, post -> post.withoutComment(commentId));
+    }
+
+    private void rollbackVote(long epoch, String postId, String userId) {
+        mutateAsyncRollback(epoch, postId, post -> post.withoutHelpfulVote(userId));
+    }
+
+    private void rollbackDelete(long epoch, PostModel post, int originalIndex) {
+        com.example.appdt.utils.AppExecutors.postMain(() -> {
+            synchronized (this) {
+                if (cloud == null || epoch != listenerEpoch) return;
+                List<PostModel> current = posts.getValue();
+                if (current == null) return;
+                for (PostModel existing : current) {
+                    if (existing.getId().equals(post.getId())) return;
+                }
+                List<PostModel> updated = new ArrayList<>(current);
+                int index = Math.max(0, Math.min(originalIndex, updated.size()));
+                updated.add(index, post);
+                posts.setValue(Collections.unmodifiableList(updated));
+            }
+        });
+    }
+
+    private void mutateAsyncRollback(long epoch, String postId,
+                                     java.util.function.UnaryOperator<PostModel> change) {
+        com.example.appdt.utils.AppExecutors.postMain(() -> {
+            synchronized (this) {
+                if (cloud == null || epoch != listenerEpoch) return;
+                List<PostModel> current = posts.getValue();
+                if (current == null) return;
+                for (int i = 0; i < current.size(); i++) {
+                    PostModel existing = current.get(i);
+                    if (!existing.getId().equals(postId)) continue;
+                    PostModel next = change.apply(existing);
+                    if (next == null || next == existing) return;
+                    List<PostModel> updated = new ArrayList<>(current);
+                    updated.set(i, next);
+                    posts.setValue(Collections.unmodifiableList(updated));
+                    return;
+                }
+            }
+        });
     }
 
     private boolean replace(String postId, java.util.function.UnaryOperator<PostModel> change) {

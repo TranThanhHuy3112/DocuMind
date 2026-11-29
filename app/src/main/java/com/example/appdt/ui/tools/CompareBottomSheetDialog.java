@@ -29,10 +29,7 @@ public final class CompareBottomSheetDialog extends ToolSheet {
                 DocumentSizeFormatter.format(requireContext(), second.getSize()));
         TextView comparison = addText(binding.toolContent, result, 16, false);
         comparison.setId(R.id.compare_result);
-        MaterialButton compare = new MaterialButton(requireContext());
-        compare.setText(R.string.compare_start);
-        compare.setFilterTouchesWhenObscured(true);
-        binding.toolActions.addView(compare);
+        MaterialButton compare = addActionButton(R.string.compare_start);
         compare.setOnClickListener(view -> askAi(Arrays.asList(first, second),
                 "So sánh nội dung hai nguồn: điểm giống, điểm khác, số liệu mâu thuẫn "
                         + "và kết luận ngắn. Chỉ nêu điều kiểm chứng được từ tệp.",

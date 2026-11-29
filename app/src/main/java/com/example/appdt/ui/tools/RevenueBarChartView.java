@@ -59,9 +59,10 @@ public final class RevenueBarChartView extends View {
     }
 
     private static String formatCompact(double value, NumberFormat fullFormat) {
-        if (value >= 1_000_000_000d) return String.format(VI_LOCALE, "%.1fB", value / 1_000_000_000d);
-        if (value >= 1_000_000d) return String.format(VI_LOCALE, "%.1fM", value / 1_000_000d);
-        if (value >= 100_000d) return String.format(VI_LOCALE, "%.0fK", value / 1_000d);
+        double abs = Math.abs(value);
+        if (abs >= 1_000_000_000d) return String.format(VI_LOCALE, "%.1fB", value / 1_000_000_000d);
+        if (abs >= 1_000_000d) return String.format(VI_LOCALE, "%.1fM", value / 1_000_000d);
+        if (abs >= 100_000d) return String.format(VI_LOCALE, "%.0fK", value / 1_000d);
         return fullFormat.format(value);
     }
 
@@ -75,7 +76,7 @@ public final class RevenueBarChartView extends View {
         super.onDraw(canvas);
         if (entries.isEmpty()) return;
         float top = 26 * density;
-        float baseline = getHeight() - 38 * density;
+        float baseline = getHeight() - 46 * density;
         float chartHeight = Math.max(0f, baseline - top);
         float slot = getWidth() / (float) entries.size();
         double max = 0, min = 0;
@@ -86,8 +87,10 @@ public final class RevenueBarChartView extends View {
         double range = max - min;
         if (range == 0) range = 1;
         float zero = baseline - (float) ((-min) / range * chartHeight);
-        paint.setColor(labelColor);
+        paint.setColor(getContext().getColor(com.example.appdt.R.color.workspace_outline));
+        paint.setStrokeWidth(Math.max(1f, density));
         canvas.drawLine(0, zero, getWidth(), zero, paint);
+        paint.setStrokeWidth(0f);
         paint.setColor(accent);
         for (int i = 0; i < entries.size(); i++) {
             TabularData.ChartEntry entry = entries.get(i);
@@ -95,14 +98,17 @@ public final class RevenueBarChartView extends View {
             float half = Math.min(slot * 0.30f, 22 * density);
             float valueY = baseline - (float) ((entry.value - min) / range * chartHeight);
             canvas.drawRoundRect(center - half, Math.min(zero, valueY), center + half, Math.max(zero, valueY),
-                    5 * density, 5 * density, paint);
+                    7 * density, 7 * density, paint);
             paint.setColor(labelColor);
             if (entries.size() <= 6) {
                 paint.setTextSize(10 * density);
-                canvas.drawText(valueLabels[i], center, Math.max(top, Math.min(zero, valueY) - 7 * density), paint);
+                float valueLabelY = entry.value < 0
+                        ? Math.min(baseline + 13 * density, valueY + 13 * density)
+                        : Math.max(top - 6 * density, valueY - 7 * density);
+                canvas.drawText(valueLabels[i], center, valueLabelY, paint);
             }
             paint.setTextSize(11 * density);
-            canvas.drawText(axisLabels[i], center, baseline + 20 * density, paint);
+            canvas.drawText(axisLabels[i], center, baseline + 28 * density, paint);
             paint.setColor(accent);
         }
     }

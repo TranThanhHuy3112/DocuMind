@@ -18,6 +18,7 @@ import com.example.appdt.R;
 import com.example.appdt.databinding.ItemCommunityCommentBinding;
 import com.example.appdt.databinding.ItemCommunityPostBinding;
 import com.example.appdt.model.CommentModel;
+import com.example.appdt.model.DisplayDensity;
 import com.example.appdt.model.PostModel;
 import com.example.appdt.repository.CommunityRepository;
 import com.example.appdt.utils.DensityStyler;
@@ -73,11 +74,17 @@ public final class CommunityPostAdapter extends
         super.submitList(list, commitCallback);
     }
 
+    private DisplayDensity density;
+
     @NonNull @Override
     public PostHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (density == null) {
+            density = new com.example.appdt.repository.SettingsRepository(parent.getContext())
+                    .getDisplayDensity();
+        }
         ItemCommunityPostBinding binding = ItemCommunityPostBinding.inflate(
                 LayoutInflater.from(parent.getContext()), parent, false);
-        DensityStyler.applyCard(binding.getRoot(), 10, 7);
+        DensityStyler.applyCard(binding.getRoot(), density, 10, 7);
         return new PostHolder(binding);
     }
 
@@ -135,6 +142,9 @@ public final class CommunityPostAdapter extends
             binding.postCategory.setText(post.getCategory().getLabel());
             binding.postTime.setText(relativeTime(context, post.getCreatedAt()));
             binding.postTitle.setText(post.getTitle());
+            String author = post.getAuthor() == null ? "" : post.getAuthor().trim();
+            binding.postAvatar.setText(author.isEmpty() ? "D"
+                    : author.substring(0, author.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT));
             binding.postAuthor.setText(context.getString(R.string.community_post_author,
                     post.getAuthor()));
             binding.postContent.setText(post.getContent());
@@ -181,6 +191,7 @@ public final class CommunityPostAdapter extends
                 binding.postCommentsList.getChildAt(i).setVisibility(View.GONE);
             }
             bindingDraft = true;
+            binding.postCommentInput.setError(null);
             binding.postCommentInput.setText(commentDrafts.getOrDefault(post.getId(), ""));
             bindingDraft = false;
         }
