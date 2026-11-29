@@ -216,7 +216,7 @@
     <string name="community_loading">Đang tải bài viết…</string>
 
     <!-- UI redesign strings -->
-    <string name="auth_hero_badge">Xác thực Firebase</string>
+    <string name="auth_hero_badge">Bảo mật tài khoản</string>
     <string name="auth_login_hero_subtitle">Trợ lý tài liệu AI gọn gàng, bảo mật trên thiết bị</string>
     <string name="auth_register_hero_title">Tạo tài khoản</string>
     <string name="auth_register_hero_subtitle">Mật khẩu được mã hóa mạnh &amp; lưu an toàn cục bộ</string>
@@ -228,7 +228,6 @@
     <string name="auth_strength_fair">Độ mạnh: Trung bình</string>
     <string name="auth_strength_good">Độ mạnh: Khá</string>
     <string name="auth_strength_strong">Độ mạnh: Mạnh</string>
-    <string name="auth_no_account_prompt">Chưa có tài khoản?</string>
     <string name="home_stat_documents_label">Tài liệu</string>
     <string name="home_stat_ready_label">Sẵn sàng AI</string>
     <string name="home_upload_formats">Hỗ trợ PDF, Word, Excel, Text, Âm thanh</string>
@@ -240,8 +239,8 @@
     <string name="account_stat_security_value">AES</string>
     <string name="account_stat_security_label">Bảo mật</string>
     <string name="account_about_section">Thông tin ứng dụng</string>
-    <string name="account_security_storage_title">Lưu trữ mã hóa</string>
-    <string name="account_security_storage_value">EncryptedSharedPrefs</string>
+    <string name="account_security_storage_title">Lưu trữ dữ liệu</string>
+    <string name="account_security_storage_value">Mã hóa trên thiết bị</string>
     <string name="account_version_title">Phiên bản</string>
     <string name="account_version_value">1.0 (Bảo mật)</string>
 </resources>

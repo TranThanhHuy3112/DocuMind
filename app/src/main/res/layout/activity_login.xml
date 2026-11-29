@@ -214,13 +214,6 @@
                     android:gravity="center"
                     android:orientation="horizontal">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/auth_no_account_prompt"
-                        android:textColor="@color/workspace_muted"
-                        android:textSize="13.5sp" />
-
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/login_register_link"
                         style="@style/Widget.Material3.Button.TextButton"
