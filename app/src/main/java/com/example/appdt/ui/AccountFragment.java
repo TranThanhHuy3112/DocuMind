@@ -83,14 +83,13 @@ public final class AccountFragment extends Fragment {
             }
         });
         WorkspaceRepository.getInstance().getDocuments().observe(getViewLifecycleOwner(), docs ->
-                binding.accountDocumentCount.setText(
-                        getString(R.string.account_document_count, docs.size())));
+                binding.accountDocumentCount.setText(String.valueOf(docs.size())));
         CommunityRepository community = CommunityRepository.getInstance();
         community.startListening();
         community.getPosts().observe(getViewLifecycleOwner(), posts -> {
             int ownPosts = 0;
             for (PostModel post : posts) if (post.isOwn()) ownPosts++;
-            binding.accountPostCount.setText(getString(R.string.account_post_count, ownPosts));
+            binding.accountPostCount.setText(String.valueOf(ownPosts));
         });
     }
 
@@ -182,21 +181,21 @@ public final class AccountFragment extends Fragment {
         dialog.show();
     }
 
+    private static final int[] ACCENT_CHIPS = {
+            R.id.account_accent_purple, R.id.account_accent_blue, R.id.account_accent_green,
+            R.id.account_accent_pink, R.id.account_accent_orange
+    };
+
     private int chipId(AccentColor accent) {
-        switch (accent) {
-            case BLUE: return R.id.account_accent_blue;
-            case GREEN: return R.id.account_accent_green;
-            case PINK: return R.id.account_accent_pink;
-            case ORANGE: return R.id.account_accent_orange;
-            default: return R.id.account_accent_purple;
-        }
+        int index = accent.ordinal();
+        return index >= 0 && index < ACCENT_CHIPS.length ? ACCENT_CHIPS[index] : ACCENT_CHIPS[0];
     }
 
     private AccentColor accentFor(int id) {
-        if (id == R.id.account_accent_blue) return AccentColor.BLUE;
-        if (id == R.id.account_accent_green) return AccentColor.GREEN;
-        if (id == R.id.account_accent_pink) return AccentColor.PINK;
-        if (id == R.id.account_accent_orange) return AccentColor.ORANGE;
+        AccentColor[] values = AccentColor.values();
+        for (int i = 0; i < ACCENT_CHIPS.length && i < values.length; i++) {
+            if (ACCENT_CHIPS[i] == id) return values[i];
+        }
         return AccentColor.PURPLE;
     }
 

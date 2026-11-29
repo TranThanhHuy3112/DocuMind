@@ -1,21 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="workspace_background">#10131B</color>
-    <color name="workspace_surface">#191E29</color>
-    <color name="workspace_surface_variant">#222938</color>
-    <color name="workspace_text">#EDF1FA</color>
-    <color name="workspace_muted">#9AA6BC</color>
-    <color name="workspace_outline">#30394A</color>
-    <color name="workspace_success">#61D4A4</color>
-    <color name="workspace_error">#FF8997</color>
-    <color name="on_accent">#111522</color>
-    <color name="accent_purple">#B3ADFF</color>
-    <color name="accent_purple_container">#302D55</color>
-    <color name="accent_blue">#ACC7FF</color>
-    <color name="accent_blue_container">#223658</color>
-    <color name="accent_green">#78DCAD</color>
-    <color name="accent_green_container">#193F32</color>
-    <color name="accent_pink">#FFAED5</color>
-    <color name="accent_pink_container">#51263F</color>
-    <color name="accent_orange">#FFBE80</color>
-    <color name="accent_orange_container">#4B321C</color>
+    <color name="workspace_background">#141119</color>
+    <color name="workspace_background_soft">#181421</color>
+    <color name="workspace_surface">#1D1926</color>
+    <color name="workspace_surface_variant">#262033</color>
+    <color name="workspace_text">#EFEBF7</color>
+    <color name="workspace_muted">#A59FB7</color>
+    <color name="workspace_outline">#2E2940</color>
+    <color name="workspace_success">#74DBA6</color>
+    <color name="workspace_error">#F08CA0</color>
+    <color name="on_accent">#141119</color>
+
+    <color name="accent_purple">#B1A8FF</color>
+    <color name="accent_purple_container">#2C2654</color>
+    <color name="accent_blue">#8DB9FF</color>
+    <color name="accent_blue_container">#1F2D49</color>
+    <color name="accent_green">#74DBA6</color>
+    <color name="accent_green_container">#1A3A2B</color>
+    <color name="accent_pink">#FFA1C7</color>
+    <color name="accent_pink_container">#3E2232</color>
+    <color name="accent_orange">#FFB86C</color>
+    <color name="accent_orange_container">#3E2A14</color>
+
+    <color name="hero_gradient_start">#4B3FC9</color>
+    <color name="hero_gradient_mid">#32288A</color>
+    <color name="hero_gradient_end">#1D1926</color>
+    <color name="auth_hero_glass">#29FFFFFF</color>
+    <color name="auth_hero_glass_stroke">#38FFFFFF</color>
+    <color name="auth_hero_orb">#17FFFFFF</color>
+    <color name="nav_glass_surface">#EB1D1926</color>
+    <color name="nav_glass_outline">#2E2940</color>
+    <color name="pwm_weak">#F08CA0</color>
+    <color name="pwm_fair">#FBBF24</color>
+    <color name="pwm_strong">#74DBA6</color>
+    <color name="pwm_very_strong">#B1A8FF</color>
 </resources>

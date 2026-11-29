@@ -45,7 +45,7 @@ public final class LocalDataStore {
 
     public List<DocumentModel> loadDocuments() {
         List<DocumentModel> result = new ArrayList<>();
-        JSONArray values = readArray(DOCUMENTS);
+        JSONArray values = JsonPrefs.readArray(preferences, DOCUMENTS);
         for (int index = 0; index < values.length() && result.size() <
                 WorkspaceRepository.MAX_DOCUMENTS; index++) {
             JSONObject item = values.optJSONObject(index);
@@ -77,12 +77,12 @@ public final class LocalDataStore {
                 values.put(item);
             } catch (JSONException ignored) { }
         }
-        preferences.edit().putString(DOCUMENTS, values.toString()).commit();
+        preferences.edit().putString(DOCUMENTS, values.toString()).apply();
     }
 
     public List<RecentActivityModel> loadActivities() {
         List<RecentActivityModel> result = new ArrayList<>();
-        JSONArray values = readArray(ACTIVITIES);
+        JSONArray values = JsonPrefs.readArray(preferences, ACTIVITIES);
         for (int index = 0; index < values.length() && result.size() < 6; index++) {
             JSONObject item = values.optJSONObject(index);
             if (item == null) continue;
@@ -106,14 +106,14 @@ public final class LocalDataStore {
                 values.put(item);
             } catch (JSONException ignored) { }
         }
-        preferences.edit().putString(ACTIVITIES, values.toString()).commit();
+        preferences.edit().putString(ACTIVITIES, values.toString()).apply();
     }
 
     /** Returns null only when the app has never saved a community feed. */
     public List<PostModel> loadPosts() {
         if (!preferences.contains(POSTS)) return null;
         List<PostModel> result = new ArrayList<>();
-        JSONArray values = readArray(POSTS);
+        JSONArray values = JsonPrefs.readArray(preferences, POSTS);
         for (int index = 0; index < values.length(); index++) {
             JSONObject item = values.optJSONObject(index);
             if (item == null) continue;
@@ -200,14 +200,6 @@ public final class LocalDataStore {
                 values.put(item);
             } catch (JSONException ignored) { }
         }
-        preferences.edit().putString(POSTS, values.toString()).commit();
-    }
-
-    private JSONArray readArray(String key) {
-        try {
-            return new JSONArray(preferences.getString(key, "[]"));
-        } catch (JSONException error) {
-            return new JSONArray();
-        }
+        preferences.edit().putString(POSTS, values.toString()).apply();
     }
 }

@@ -16,6 +16,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.appdt.R;
@@ -65,6 +66,7 @@ abstract class ToolSheet extends BottomSheetDialogFragment {
         }
         workspace = new ViewModelProvider(requireActivity()).get(WorkspaceViewModel.class);
         ai = new AiDocumentService(requireContext());
+        ViewCompat.setAccessibilityHeading(binding.toolTitle, true);
         binding.toolTitle.setText(title());
         binding.toolSubtitle.setText(subtitle());
         workspace.getDocuments().observe(getViewLifecycleOwner(), documents -> {
@@ -166,6 +168,19 @@ abstract class ToolSheet extends BottomSheetDialogFragment {
 
     protected int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    protected MaterialButton addActionButton(int textRes) {
+        return addActionButton(getString(textRes));
+    }
+
+    protected MaterialButton addActionButton(String label) {
+        MaterialButton button = new MaterialButton(requireContext());
+        button.setText(label);
+        button.setCornerRadius(dp(14));
+        button.setFilterTouchesWhenObscured(true);
+        binding.toolActions.addView(button);
+        return button;
     }
 
     protected void askAi(List<DocumentModel> sources, String instruction, TextView output,

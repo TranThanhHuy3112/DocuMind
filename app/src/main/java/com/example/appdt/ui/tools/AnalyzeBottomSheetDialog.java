@@ -54,7 +54,10 @@ public final class AnalyzeBottomSheetDialog extends ToolSheet {
         binding.toolContent.addView(tablePanel);
         model.select(source);
         if (pdf) renderPdf(source);
-        showState(model.state().getValue());
+        AnalysisViewModel.State currentState = model.state().getValue();
+        if (currentState != null && activeSource.equals(currentState.sourceId)) {
+            showState(currentState);
+        }
     }
 
     private void renderPdf(DocumentModel source) {
@@ -64,8 +67,8 @@ public final class AnalyzeBottomSheetDialog extends ToolSheet {
         preview.setFilters(new InputFilter[]{new InputFilter.LengthFilter(512 * 1024)});
         preview.setFilterTouchesWhenObscured(true); preview.setSaveEnabled(false);
         preview.setText(model.pdfPreview); binding.toolContent.addView(preview);
-        MaterialButton extract = button(getString(R.string.analysis_pdf_extract));
-        MaterialButton confirm = button(getString(R.string.analysis_pdf_confirm));
+        MaterialButton extract = addActionButton(R.string.analysis_pdf_extract);
+        MaterialButton confirm = addActionButton(R.string.analysis_pdf_confirm);
         preview.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
@@ -76,7 +79,8 @@ public final class AnalyzeBottomSheetDialog extends ToolSheet {
         });
         extract.setOnClickListener(view -> {
             model.editPdfPreview(model.pdfPreview);
-            extract.setEnabled(false); confirm.setEnabled(false); preview.setEnabled(false); status.setText(R.string.ai_working);
+            setEnabled(false, extract, confirm, preview);
+            status.setText(R.string.ai_working);
             final String sourceId = activeSource;
             ai.ask(Collections.singletonList(source),
                     "Trích nguyên bảng dữ liệu đầu tiên trong PDF thành CSV, dòng đầu là tên cột. "
@@ -86,7 +90,7 @@ public final class AnalyzeBottomSheetDialog extends ToolSheet {
                     + "trong giới hạn trả lời thì trả đúng NO_TABLE.", new AiDocumentService.Callback() {
                         @Override public void onSuccess(String answer) {
                             if (binding == null || !sourceId.equals(activeSource)) return;
-                            extract.setEnabled(true); confirm.setEnabled(true); preview.setEnabled(true);
+                            setEnabled(true, extract, confirm, preview);
                             if (answer.equals("NO_TABLE") || answer.length() > 512 * 1024) { status.setText(R.string.analysis_pdf_no_table); return; }
                             String csv = answer.trim();
                             if (csv.startsWith("```csv\n") && csv.endsWith("```")) csv = csv.substring(7, csv.length() - 3).trim();
@@ -94,7 +98,8 @@ public final class AnalyzeBottomSheetDialog extends ToolSheet {
                         }
                         @Override public void onError(String message) {
                             if (binding == null || !sourceId.equals(activeSource)) return;
-                            extract.setEnabled(true); confirm.setEnabled(true); preview.setEnabled(true); status.setText(message);
+                            setEnabled(true, extract, confirm, preview);
+                            status.setText(message);
                         }
                     });
         });
@@ -131,8 +136,14 @@ public final class AnalyzeBottomSheetDialog extends ToolSheet {
                 "1,234.56 — dấu chấm thập phân", "1.234,56 — dấu phẩy thập phân"), model.numberStyle);
         AdapterView.OnItemSelectedListener listener = new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                model.valueColumn = values.getSelectedItemPosition(); model.labelColumn = labels.getSelectedItemPosition();
-                model.numberStyle = formats.getSelectedItemPosition(); updateResults(table, results);
+                int v = values.getSelectedItemPosition();
+                int l = labels.getSelectedItemPosition();
+                int f = formats.getSelectedItemPosition();
+                if (v == model.valueColumn && l == model.labelColumn && f == model.numberStyle) return;
+                model.valueColumn = v;
+                model.labelColumn = l;
+                model.numberStyle = f;
+                updateResults(table, results);
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         };
@@ -179,9 +190,8 @@ public final class AnalyzeBottomSheetDialog extends ToolSheet {
         spinner.setAdapter(adapter); spinner.setSelection(selected); spinner.setFilterTouchesWhenObscured(true);
         tablePanel.addView(spinner); return spinner;
     }
-    private MaterialButton button(String label) {
-        MaterialButton button = new MaterialButton(requireContext()); button.setText(label);
-        button.setFilterTouchesWhenObscured(true); binding.toolActions.addView(button); return button;
+    private static void setEnabled(boolean enabled, View... views) {
+        for (View view : views) view.setEnabled(enabled);
     }
     @Override public void onDestroyView() { activeSource = null; status = null; tablePanel = null; resultPanel = null; super.onDestroyView(); }
 }

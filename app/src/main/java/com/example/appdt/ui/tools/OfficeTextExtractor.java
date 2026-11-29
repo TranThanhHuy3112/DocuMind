@@ -21,6 +21,8 @@ final class OfficeTextExtractor {
     private static final int MAX_ZIP_ENTRIES = 1024;
     private static final int MAX_SHARED_STRINGS = 100_000;
     private static final int MAX_EXCEL_COLUMN_INDEX = 16_383; // XFD
+    private static final java.util.regex.Pattern SHEET_ENTRY =
+            java.util.regex.Pattern.compile("xl/worksheets/sheet[0-9]+\\.xml");
 
     private OfficeTextExtractor() { }
 
@@ -35,16 +37,21 @@ final class OfficeTextExtractor {
             while ((event = parser.next()) != XmlPullParser.END_DOCUMENT) {
                 checkInterrupted();
                 if (event != XmlPullParser.START_TAG) continue;
-                if (parser.getName().equals("p") && text.length() > 0) text.append('\n');
-                if (parser.getName().equals("t")) text.append(parser.nextText());
-                if (parser.getName().equals("br") || parser.getName().equals("cr")) text.append('\n');
-                if (parser.getName().equals("tab")) text.append('\t');
+                appendWordTagText(parser, parser.getName(), text);
                 if (text.length() > MAX_XML_BYTES) throw new IOException("Nội dung DOCX quá dài.");
             }
         } catch (XmlPullParserException error) {
             throw new IOException("Không thể đọc nội dung DOCX.", error);
         }
         return text.toString();
+    }
+
+    private static void appendWordTagText(XmlPullParser parser, String tag, StringBuilder target)
+            throws IOException, XmlPullParserException {
+        if ("p".equals(tag) && target.length() > 0) target.append('\n');
+        else if ("t".equals(tag)) target.append(parser.nextText());
+        else if ("br".equals(tag) || "cr".equals(tag)) target.append('\n');
+        else if ("tab".equals(tag)) target.append('\t');
     }
 
     /** Extract the first Word table, keeping cell boundaries and never executing field codes. */
@@ -66,13 +73,9 @@ final class OfficeTextExtractor {
                         if (++depth > 1) throw new IOException("Bảng Word lồng nhau chưa được hỗ trợ; hãy xuất bảng thành CSV.");
                     } else if (depth == 1 && "tr".equals(tag)) row.clear();
                     else if (depth == 1 && "tc".equals(tag)) cell = new StringBuilder();
-                    else if (depth == 1 && "p".equals(tag) && cell != null && cell.length() > 0) cell.append('\n');
-                    else if (depth == 1 && "t".equals(tag) && cell != null) {
-                        cell.append(parser.nextText());
-                    } else if (depth == 1 && ("br".equals(tag) || "cr".equals(tag)) && cell != null) {
-                        cell.append('\n');
-                    } else if (depth == 1 && "tab".equals(tag) && cell != null) {
-                        cell.append('\t');
+                    else if (depth == 1 && cell != null && ("p".equals(tag) || "t".equals(tag)
+                            || "br".equals(tag) || "cr".equals(tag) || "tab".equals(tag))) {
+                        appendWordTagText(parser, tag, cell);
                     } else if (depth == 1 && ("gridSpan".equals(tag) || "vMerge".equals(tag)
                             || "gridBefore".equals(tag) || "gridAfter".equals(tag))) {
                         throw new IOException("Bảng Word có ô gộp; hãy tách ô hoặc xuất thành CSV để giữ đúng cột.");
@@ -114,7 +117,7 @@ final class OfficeTextExtractor {
             int first = Integer.MAX_VALUE;
             for (Map.Entry<String, byte[]> part : parts.entrySet()) {
                 String name = part.getKey();
-                if (!name.matches("xl/worksheets/sheet[0-9]+\\.xml")) continue;
+                if (!SHEET_ENTRY.matcher(name).matches()) continue;
                 try {
                     int number = Integer.parseInt(name.substring("xl/worksheets/sheet".length(),
                             name.length() - ".xml".length()));

@@ -81,39 +81,20 @@ public final class AuthRepository {
         if (firebase != null) return firebase.register(fullName, email, password, confirmation);
         String name = fullName == null ? "" : fullName.trim();
         String normalized = normalizeEmail(email);
-        if (name.isEmpty() || name.length() > 80) return AuthResult.error(AuthResult.Error.NAME_REQUIRED);
-        if (!isValidEmail(normalized)) return AuthResult.error(AuthResult.Error.INVALID_EMAIL);
-        if (!isStrongPassword(password)) return AuthResult.error(AuthResult.Error.WEAK_PASSWORD);
-        if (!password.equals(confirmation)) {
-            return AuthResult.error(AuthResult.Error.PASSWORD_MISMATCH);
-        }
+        AuthResult.Error inputError = validateRegistrationInput(name, normalized, password, confirmation);
+        if (inputError != null) return AuthResult.error(inputError);
         if (findUser(readUsers(), normalized) != null) {
             return AuthResult.error(AuthResult.Error.EMAIL_EXISTS);
         }
         List<PendingRegistration> pending = readPending();
         PendingRegistration prior = findPending(pending, normalized);
         long now = clock.now();
-        if (prior != null && prior.lockedUntil > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, prior.lockedUntil);
-        }
-        if (prior != null && prior.sentAt > 0 && prior.sentAt + OTP_LIFETIME_MS > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0,
-                    prior.sentAt + OTP_LIFETIME_MS);
-        }
-        if (prior != null && prior.expiresAt > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, prior.expiresAt);
-        }
+        AuthResult<OtpChallenge> blocked = activeRateLimit(prior, now, true);
+        if (blocked != null) return blocked;
         try {
-            PendingRegistration next = new PendingRegistration();
-            next.fullName = name;
-            next.email = normalized;
-            next.passwordHash = hasher.hashPassword(password);
-            next.createdAt = prior == null ? now : prior.createdAt;
-            next.sentAt = now;
-            next.attempts = prior == null || prior.lockedUntil > 0 ? 0 : prior.attempts;
             String code = newCode();
-            next.otpHash = hasher.hashOtp(code);
-            next.expiresAt = now + OTP_LIFETIME_MS;
+            PendingRegistration next = createPendingChallenge(prior, name, normalized,
+                    hasher.hashPassword(password), code, now);
             if (prior != null) pending.remove(prior);
             pending.add(next);
             if (!writePending(pending)) return AuthResult.error(AuthResult.Error.STORAGE_ERROR);
@@ -146,12 +127,8 @@ public final class AuthRepository {
         PendingRegistration pending = findPending(readPending(key), normalized);
         if (pending == null) return AuthResult.error(missing);
         long now = clock.now();
-        if (pending.lockedUntil > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, pending.lockedUntil);
-        }
-        if (pending.sentAt > 0 && pending.sentAt + OTP_LIFETIME_MS > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, pending.sentAt + OTP_LIFETIME_MS);
-        }
+        AuthResult<OtpChallenge> blocked = activeRateLimit(pending, now, false);
+        if (blocked != null) return blocked;
         try {
             List<PendingRegistration> all = readPending(key);
             pending = findPending(all, normalized);
@@ -178,32 +155,9 @@ public final class AuthRepository {
         PendingRegistration pending = findPending(all, normalized);
         if (pending == null) return AuthResult.error(AuthResult.Error.NO_PENDING_REGISTRATION);
         long now = clock.now();
-        if (pending.lockedUntil > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, pending.lockedUntil);
-        }
-        if (pending.lockedUntil > 0) {
-            pending.lockedUntil = 0;
-            pending.attempts = 0;
-        }
-        if (now >= pending.expiresAt) {
-            return AuthResult.error(AuthResult.Error.OTP_EXPIRED);
-        }
+        AuthResult<UserModel> precheck = verifyPendingChallenge(all, PENDING, pending, inputCode, now);
+        if (precheck != null) return precheck;
         try {
-            boolean correct = inputCode != null && inputCode.matches("[0-9]{6}")
-                    && hasher.matchesOtp(inputCode, pending.otpHash);
-            if (!correct) {
-                pending.attempts++;
-                if (pending.attempts >= MAX_OTP_ATTEMPTS) {
-                    pending.lockedUntil = now + OTP_LOCK_MS;
-                }
-                if (!writePending(all)) return AuthResult.error(AuthResult.Error.STORAGE_ERROR);
-                if (pending.lockedUntil > now) {
-                    return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0,
-                            pending.lockedUntil);
-                }
-                return AuthResult.error(AuthResult.Error.INVALID_OTP,
-                        MAX_OTP_ATTEMPTS - pending.attempts, 0L);
-            }
             List<UserModel> users = readUsers();
             if (findUser(users, normalized) != null) {
                 return AuthResult.error(AuthResult.Error.EMAIL_EXISTS);
@@ -219,7 +173,7 @@ public final class AuthRepository {
             if (!edit.commit()) return AuthResult.error(AuthResult.Error.STORAGE_ERROR);
             TRANSIENT_SESSIONS.remove(storeName);
             return AuthResult.success(user);
-        } catch (GeneralSecurityException | JSONException exception) {
+        } catch (JSONException exception) {
             return AuthResult.error(AuthResult.Error.STORAGE_ERROR);
         }
     }
@@ -233,24 +187,13 @@ public final class AuthRepository {
         List<PendingRegistration> all = readPending(RESET_PENDING);
         PendingRegistration prior = findPending(all, normalized);
         long now = clock.now();
-        if (prior != null && prior.lockedUntil > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, prior.lockedUntil);
-        }
-        if (prior != null && prior.sentAt > 0 && prior.sentAt + OTP_LIFETIME_MS > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0,
-                    prior.sentAt + OTP_LIFETIME_MS);
-        }
+        AuthResult<OtpChallenge> blocked = activeRateLimit(prior, now, false);
+        if (blocked != null) return blocked;
         try {
-            PendingRegistration next = new PendingRegistration();
-            next.email = normalized;
-            next.fullName = user.getFullName();
-            next.passwordHash = user.getPasswordHash();
-            next.createdAt = now;
-            next.sentAt = now;
-            next.attempts = prior == null || prior.lockedUntil > 0 ? 0 : prior.attempts;
             String code = newCode();
-            next.otpHash = hasher.hashOtp(code);
-            next.expiresAt = now + OTP_LIFETIME_MS;
+            PendingRegistration next = createPendingChallenge(prior, user.getFullName(), normalized,
+                    user.getPasswordHash(), code, now);
+            next.createdAt = now;
             if (prior != null) all.remove(prior);
             all.add(next);
             if (!writePending(RESET_PENDING, all)) {
@@ -277,32 +220,9 @@ public final class AuthRepository {
         PendingRegistration pending = findPending(all, normalized);
         if (pending == null) return AuthResult.error(AuthResult.Error.NO_PENDING_RESET);
         long now = clock.now();
-        if (pending.lockedUntil > now) {
-            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, pending.lockedUntil);
-        }
-        if (pending.lockedUntil > 0) {
-            pending.lockedUntil = 0;
-            pending.attempts = 0;
-        }
-        if (now >= pending.expiresAt) return AuthResult.error(AuthResult.Error.OTP_EXPIRED);
+        AuthResult<UserModel> precheck = verifyPendingChallenge(all, RESET_PENDING, pending, code, now);
+        if (precheck != null) return precheck;
         try {
-            boolean correct = code != null && code.matches("[0-9]{6}")
-                    && hasher.matchesOtp(code, pending.otpHash);
-            if (!correct) {
-                pending.attempts++;
-                if (pending.attempts >= MAX_OTP_ATTEMPTS) {
-                    pending.lockedUntil = now + OTP_LOCK_MS;
-                }
-                if (!writePending(RESET_PENDING, all)) {
-                    return AuthResult.error(AuthResult.Error.STORAGE_ERROR);
-                }
-                if (pending.lockedUntil > now) {
-                    return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0,
-                            pending.lockedUntil);
-                }
-                return AuthResult.error(AuthResult.Error.INVALID_OTP,
-                        MAX_OTP_ATTEMPTS - pending.attempts, 0L);
-            }
             List<UserModel> users = readUsers();
             UserModel user = findUser(users, normalized);
             if (user == null) return AuthResult.error(AuthResult.Error.ACCOUNT_NOT_FOUND);
@@ -413,7 +333,7 @@ public final class AuthRepository {
     public synchronized void logout() {
         if (firebase != null) { firebase.logout(); return; }
         TRANSIENT_SESSIONS.remove(storeName);
-        preferences.edit().remove(SESSION).commit();
+        preferences.edit().remove(SESSION).commit(); // SEC-005: ensure durable session clear
     }
 
     public synchronized long getOtpExpiresAt(String email) {
@@ -468,9 +388,79 @@ public final class AuthRepository {
         return String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
     }
 
+    static AuthResult.Error validateRegistrationInput(String name, String normalizedEmail,
+                                                      String password, String confirmation) {
+        if (name == null || name.isEmpty() || name.length() > 80) {
+            return AuthResult.Error.NAME_REQUIRED;
+        }
+        if (!isValidEmail(normalizedEmail)) return AuthResult.Error.INVALID_EMAIL;
+        if (!isStrongPassword(password)) return AuthResult.Error.WEAK_PASSWORD;
+        if (!password.equals(confirmation)) return AuthResult.Error.PASSWORD_MISMATCH;
+        return null;
+    }
+
+    private AuthResult<OtpChallenge> activeRateLimit(PendingRegistration prior, long now,
+                                                     boolean blockActiveExpiry) {
+        if (prior == null) return null;
+        if (prior.lockedUntil > now) {
+            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, prior.lockedUntil);
+        }
+        if (prior.sentAt > 0 && prior.sentAt + OTP_LIFETIME_MS > now) {
+            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, prior.sentAt + OTP_LIFETIME_MS);
+        }
+        if (blockActiveExpiry && prior.expiresAt > now) {
+            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, prior.expiresAt);
+        }
+        return null;
+    }
+
+    private PendingRegistration createPendingChallenge(PendingRegistration prior, String fullName,
+                                                       String normalizedEmail, String passwordHash,
+                                                       String code, long now)
+            throws GeneralSecurityException {
+        PendingRegistration next = new PendingRegistration();
+        next.fullName = fullName;
+        next.email = normalizedEmail;
+        next.passwordHash = passwordHash;
+        next.createdAt = prior == null ? now : prior.createdAt;
+        next.sentAt = now;
+        next.attempts = prior == null || prior.lockedUntil > 0 ? 0 : prior.attempts;
+        next.otpHash = hasher.hashOtp(code);
+        next.expiresAt = now + OTP_LIFETIME_MS;
+        return next;
+    }
+
+    private AuthResult<UserModel> verifyPendingChallenge(List<PendingRegistration> all, String key,
+                                                         PendingRegistration pending, String code,
+                                                         long now) {
+        if (pending.lockedUntil > now) {
+            return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, pending.lockedUntil);
+        }
+        if (pending.lockedUntil > 0) {
+            pending.lockedUntil = 0;
+            pending.attempts = 0;
+        }
+        if (now >= pending.expiresAt) return AuthResult.error(AuthResult.Error.OTP_EXPIRED);
+        try {
+            boolean correct = code != null && code.matches("[0-9]{6}")
+                    && hasher.matchesOtp(code, pending.otpHash);
+            if (correct) return null;
+            pending.attempts++;
+            if (pending.attempts >= MAX_OTP_ATTEMPTS) pending.lockedUntil = now + OTP_LOCK_MS;
+            if (!writePending(key, all)) return AuthResult.error(AuthResult.Error.STORAGE_ERROR);
+            if (pending.lockedUntil > now) {
+                return AuthResult.error(AuthResult.Error.OTP_LOCKED, 0, pending.lockedUntil);
+            }
+            return AuthResult.error(AuthResult.Error.INVALID_OTP,
+                    MAX_OTP_ATTEMPTS - pending.attempts, 0L);
+        } catch (GeneralSecurityException | JSONException exception) {
+            return AuthResult.error(AuthResult.Error.STORAGE_ERROR);
+        }
+    }
+
     private List<UserModel> readUsers() {
         List<UserModel> result = new ArrayList<>();
-        JSONArray array = readArray(USERS);
+        JSONArray array = JsonPrefs.readArray(preferences, USERS);
         for (int index = 0; index < array.length(); index++) {
             JSONObject item = array.optJSONObject(index);
             if (item == null) continue;
@@ -491,7 +481,7 @@ public final class AuthRepository {
 
     private List<PendingRegistration> readPending(String key) {
         List<PendingRegistration> result = new ArrayList<>();
-        JSONArray array = readArray(key);
+        JSONArray array = JsonPrefs.readArray(preferences, key);
         for (int index = 0; index < array.length(); index++) {
             JSONObject item = array.optJSONObject(index);
             if (item == null) continue;
@@ -509,14 +499,6 @@ public final class AuthRepository {
                     && !pending.otpHash.isEmpty()) result.add(pending);
         }
         return result;
-    }
-
-    private JSONArray readArray(String key) {
-        try {
-            return new JSONArray(preferences.getString(key, "[]"));
-        } catch (JSONException exception) {
-            return new JSONArray();
-        }
     }
 
     private boolean writePending(List<PendingRegistration> pending) throws JSONException {

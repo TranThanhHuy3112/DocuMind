@@ -1,13 +1,10 @@
 package com.example.appdt.ui;
 
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -22,7 +19,6 @@ import com.example.appdt.model.DocumentModel;
 import com.example.appdt.model.ToolKind;
 import com.example.appdt.repository.WorkspaceRepository;
 import com.example.appdt.ui.tools.DocumentTools;
-import com.example.appdt.utils.DocumentPicker;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
@@ -31,9 +27,7 @@ public class HomeFragment extends Fragment {
     private FragmentHomeBinding binding;
     private WorkspaceViewModel viewModel;
     private RecentActivityAdapter activityAdapter;
-
-    private final ActivityResultLauncher<String[]> documentPicker = registerForActivityResult(
-            new ActivityResultContracts.OpenMultipleDocuments(), this::onDocumentsSelected);
+    private final DocumentImportHelper importHelper = new DocumentImportHelper(this);
 
     @Nullable
     @Override
@@ -47,10 +41,11 @@ public class HomeFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         viewModel = new ViewModelProvider(requireActivity()).get(WorkspaceViewModel.class);
+        importHelper.bind(viewModel);
         setupRecentActivities();
         setupTaskGrid();
-        binding.uploadCard.setOnClickListener(ignored -> openDocumentPicker());
-        binding.chooseFilesButton.setOnClickListener(ignored -> openDocumentPicker());
+        binding.uploadCard.setOnClickListener(ignored -> importHelper.openPicker());
+        binding.chooseFilesButton.setOnClickListener(ignored -> importHelper.openPicker());
         viewModel.getDocuments().observe(getViewLifecycleOwner(), documents -> {
             binding.documentCount.setText(String.valueOf(documents.size()));
             int ready = 0;
@@ -63,7 +58,7 @@ public class HomeFragment extends Fragment {
             activityAdapter.submitList(activities);
             binding.emptyActivities.setVisibility(activities.isEmpty() ? View.VISIBLE : View.GONE);
         });
-        viewModel.getImportFeedback().observe(getViewLifecycleOwner(), this::showImportFeedback);
+        viewModel.getImportFeedback().observe(getViewLifecycleOwner(), importHelper::showImportFeedback);
     }
 
     private void setupRecentActivities() {
@@ -102,43 +97,11 @@ public class HomeFragment extends Fragment {
     private void showSourceRequired(ToolKind tool) {
         if (!viewModel.hasReadyDocumentFor(tool)) {
             Snackbar.make(binding.getRoot(), R.string.source_not_ready, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.choose_document, ignored -> openDocumentPicker())
+                    .setAction(R.string.choose_document, ignored -> importHelper.openPicker())
                     .show();
             return;
         }
         DocumentTools.show(getParentFragmentManager(), tool);
-    }
-
-    private void openDocumentPicker() {
-        List<DocumentModel> current = viewModel.getDocuments().getValue();
-        if (current != null && current.size() >= WorkspaceRepository.MAX_DOCUMENTS) {
-            showMessage(R.string.workspace_full);
-            return;
-        }
-        documentPicker.launch(DocumentPicker.mimeTypes());
-    }
-
-    private void onDocumentsSelected(List<Uri> uris) {
-        if (uris == null || uris.isEmpty() || !isAdded()) return;
-        viewModel.importDocuments(uris,
-                requireContext().getApplicationContext().getContentResolver(),
-                getString(R.string.unnamed_document));
-    }
-
-    private void showImportFeedback(@Nullable WorkspaceViewModel.ImportFeedback feedback) {
-        if (feedback == null || binding == null) return;
-        String text = feedback.documentName != null
-                ? getString(feedback.messageRes, feedback.documentName)
-                : getString(feedback.messageRes);
-        Snackbar.make(binding.getRoot(), text,
-                feedback.shortDuration ? Snackbar.LENGTH_SHORT : Snackbar.LENGTH_LONG).show();
-        viewModel.clearImportFeedback();
-    }
-
-    private void showMessage(int message) {
-        if (binding != null) {
-            Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_LONG).show();
-        }
     }
 
     @Override

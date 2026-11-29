@@ -8,14 +8,20 @@ import com.example.appdt.model.DisplayDensity;
 import com.example.appdt.repository.SettingsRepository;
 import com.google.android.material.card.MaterialCardView;
 
-/** Adjusts list spacing without shrinking text or interactive touch targets. */
+/** Adjusts list card spacing without shrinking text or interactive touch targets. */
 public final class DensityStyler {
     private DensityStyler() { }
 
     public static void applyCard(MaterialCardView card, int compactPaddingDp,
                                  int compactBottomGapDp) {
+        applyCard(card, new SettingsRepository(card.getContext()).getDisplayDensity(),
+                compactPaddingDp, compactBottomGapDp);
+    }
+
+    public static void applyCard(MaterialCardView card, DisplayDensity density,
+                                 int compactPaddingDp, int compactBottomGapDp) {
+        if (density != DisplayDensity.COMPACT) return;
         Context context = card.getContext();
-        if (new SettingsRepository(context).getDisplayDensity() != DisplayDensity.COMPACT) return;
         ViewGroup.LayoutParams raw = card.getLayoutParams();
         if (raw instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) raw;
@@ -27,14 +33,6 @@ public final class DensityStyler {
             int padding = dp(context, compactPaddingDp);
             content.setPadding(padding, padding, padding, padding);
         }
-    }
-
-    public static void applyActivityRow(View row) {
-        Context context = row.getContext();
-        if (new SettingsRepository(context).getDisplayDensity() != DisplayDensity.COMPACT) return;
-        row.setMinimumHeight(dp(context, 56));
-        row.setPadding(row.getPaddingLeft(), dp(context, 6), row.getPaddingRight(),
-                dp(context, 6));
     }
 
     private static int dp(Context context, int value) {

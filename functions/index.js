@@ -171,6 +171,53 @@ async function limitResetRequests(request) {
   if (!allowed) throw new HttpsError("resource-exhausted", "RESET_RATE_LIMIT");
 }
 
+function assertOtpCodeFormat(code) {
+  if (typeof code !== "string" || !/^[0-9]{6}$/.test(code)) {
+    throw new HttpsError("invalid-argument", "INVALID_OTP");
+  }
+}
+
+async function dispatchOtpChallenge({ref, hashScope, email, purpose, uid, now, extraFields, throwOnCooldown}) {
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+  const outcome = await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const old = snapshot.data();
+    if (throwOnCooldown) {
+      if (old && old.lockedUntil > now) {
+        throw new HttpsError("resource-exhausted", "OTP_LOCKED", {retryAt: old.lockedUntil});
+      }
+      const cooldownUntil = resolveCooldownUntil(old);
+      if (cooldownUntil > now) {
+        throw new HttpsError("resource-exhausted", "OTP_COOLDOWN", {retryAt: cooldownUntil});
+      }
+    } else if (old && (old.lockedUntil > now || resolveCooldownUntil(old) > now)) {
+      return {sent: false, expiresAt: old.expiresAt || (now + TTL_MS)};
+    }
+    const next = nextCooldownState(old, now);
+    transaction.set(ref, {
+      ...extraFields,
+      hash: hashCode(hashScope, code),
+      email,
+      sentAt: now,
+      expiresAt: now + TTL_MS,
+      cooldownUntil: next.cooldownUntil,
+      attempts: next.attempts,
+      lockedUntil: 0,
+      sendCount: next.sendCount,
+      windowStart: next.windowStart,
+    });
+    return {sent: true, expiresAt: now + TTL_MS};
+  });
+  if (!outcome.sent) return {expiresAt: outcome.expiresAt};
+  try {
+    await sendCodeMail(email, code, purpose);
+  } catch (error) {
+    await invalidateChallengeIfOwned(ref, now);
+    throw new HttpsError("unavailable", "EMAIL_SEND_FAILED");
+  }
+  return {expiresAt: outcome.expiresAt};
+}
+
 exports.sendVerificationOtp = onCall(
     {region: REGION, secrets: [mailConfig, pepper], enforceAppCheck: true,
       maxInstances: 2}, async (request) => {
@@ -180,35 +227,11 @@ exports.sendVerificationOtp = onCall(
       if (!user.email) throw new HttpsError("failed-precondition", "EMAIL_REQUIRED");
       if (user.emailVerified) throw new HttpsError("failed-precondition", "ALREADY_VERIFIED");
       const now = Date.now();
-      const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
       const ref = db.collection("_otpChallenges").doc(uid);
-      await db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(ref);
-        const old = snapshot.data();
-        if (old && old.lockedUntil > now) {
-          throw new HttpsError("resource-exhausted", "OTP_LOCKED",
-              {retryAt: old.lockedUntil});
-        }
-        const cooldownUntil = resolveCooldownUntil(old);
-        if (cooldownUntil > now) {
-          throw new HttpsError("resource-exhausted", "OTP_COOLDOWN",
-              {retryAt: cooldownUntil});
-        }
-        const next = nextCooldownState(old, now);
-        transaction.set(ref, {
-          hash: hashCode(uid, code), email: user.email, sentAt: now,
-          expiresAt: now + TTL_MS, cooldownUntil: next.cooldownUntil,
-          attempts: next.attempts, lockedUntil: 0,
-          sendCount: next.sendCount, windowStart: next.windowStart,
-        });
+      return dispatchOtpChallenge({
+        ref, hashScope: uid, email: user.email, purpose: "verify", uid, now,
+        extraFields: {}, throwOnCooldown: true,
       });
-      try {
-        await sendCodeMail(user.email, code, "verify");
-      } catch (error) {
-        await invalidateChallengeIfOwned(ref, now);
-        throw new HttpsError("unavailable", "EMAIL_SEND_FAILED");
-      }
-      return {expiresAt: now + TTL_MS};
     });
 
 exports.verifyEmailOtp = onCall(
@@ -216,9 +239,7 @@ exports.verifyEmailOtp = onCall(
       maxInstances: 2}, async (request) => {
       const uid = requireUser(request);
       const code = request.data && request.data.code;
-      if (typeof code !== "string" || !/^[0-9]{6}$/.test(code)) {
-        throw new HttpsError("invalid-argument", "INVALID_OTP");
-      }
+      assertOtpCodeFormat(code);
       const user = await auth.getUser(uid);
       const ref = db.collection("_otpChallenges").doc(uid);
       await consumeChallenge(ref, user.email, code, uid, "NO_PENDING_REGISTRATION");
@@ -249,28 +270,10 @@ exports.requestPasswordResetOtp = onCall(
         await ref.get();
         return result;
       }
-      const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
-      const sentOrCooldown = await db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(ref);
-        const old = snapshot.data();
-        if (old && (old.lockedUntil > now || resolveCooldownUntil(old) > now)) {
-          return {sent: false, expiresAt: old.expiresAt || result.expiresAt};
-        }
-        const next = nextCooldownState(old, now);
-        transaction.set(ref, {uid: user.uid, email, hash: hashCode(key, code),
-          sentAt: now, expiresAt: now + TTL_MS, cooldownUntil: next.cooldownUntil,
-          attempts: next.attempts, lockedUntil: 0,
-          sendCount: next.sendCount, windowStart: next.windowStart});
-        return {sent: true, expiresAt: result.expiresAt};
+      return dispatchOtpChallenge({
+        ref, hashScope: key, email, purpose: "reset", uid: user.uid, now,
+        extraFields: {uid: user.uid}, throwOnCooldown: false,
       });
-      if (!sentOrCooldown.sent) return {expiresAt: sentOrCooldown.expiresAt};
-      try {
-        await sendCodeMail(email, code, "reset");
-      } catch (error) {
-        await invalidateChallengeIfOwned(ref, now);
-        throw new HttpsError("unavailable", "EMAIL_SEND_FAILED");
-      }
-      return result;
     });
 
 exports.completePasswordResetOtp = onCall(
@@ -279,9 +282,7 @@ exports.completePasswordResetOtp = onCall(
       const email = normalizeEmail(request.data && request.data.email);
       const code = request.data && request.data.code;
       const password = request.data && request.data.password;
-      if (typeof code !== "string" || !/^[0-9]{6}$/.test(code)) {
-        throw new HttpsError("invalid-argument", "INVALID_OTP");
-      }
+      assertOtpCodeFormat(code);
       if (!strongPassword(password)) throw new HttpsError("invalid-argument", "WEAK_PASSWORD");
       const key = resetKey(email);
       const ref = db.collection("_passwordResetChallenges").doc(key);

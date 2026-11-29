@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.DocuMind.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
-    app:cardBackgroundColor="?attr/colorSurface"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="0dp"
-    app:strokeColor="?attr/colorOutlineVariant"
-    app:strokeWidth="1dp">
+    app:cardCornerRadius="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,24 +19,77 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/post_avatar"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_circle_accent_soft"
+                android:gravity="center"
+                android:text="@string/brand_mark"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/post_author"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/workspace_text"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold"
+                    tools:text="Đăng bởi Minh Anh" />
+
+                <TextView
+                    android:id="@+id/post_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:textColor="@color/workspace_muted"
+                    android:textSize="11.5sp"
+                    tools:text="5 phút trước" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/post_category"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_section_icon"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="5dp"
+                android:background="@drawable/bg_pill_accent_soft"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
                 android:textColor="?attr/colorPrimary"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/post_time"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="10sp" />
+                android:textSize="11sp"
+                android:textStyle="bold"
+                tools:text="Mẹo hay" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/post_delete"
+                style="@style/Widget.DocuMind.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="2dp"
+                android:contentDescription="@string/community_delete_post"
+                android:filterTouchesWhenObscured="true"
+                android:insetLeft="7dp"
+                android:insetTop="7dp"
+                android:insetRight="7dp"
+                android:insetBottom="7dp"
+                android:visibility="gone"
+                app:icon="@drawable/ic_delete"
+                app:iconSize="16dp"
+                app:iconTint="@color/workspace_error"
+                tools:visibility="visible" />
         </LinearLayout>
 
         <TextView
@@ -47,149 +97,173 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:textColor="?attr/colorOnSurface"
+            android:textColor="@color/workspace_text"
             android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/post_author"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="11sp" />
+            android:textStyle="bold"
+            tools:text="Cách hỏi AI tổng hợp bảng số liệu nhanh" />
 
         <TextView
             android:id="@+id/post_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="13sp"
-            android:lineSpacingExtra="3dp" />
+            android:layout_marginTop="6dp"
+            android:lineSpacingMultiplier="1.2"
+            android:textColor="@color/workspace_text"
+            android:textSize="13.5sp"
+            tools:text="Mọi người nhớ chọn đúng file PDF trước khi bấm Phân tích số liệu nhé." />
 
-        <com.google.android.material.button.MaterialButton
+        <TextView
             android:id="@+id/post_attachment"
-            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
+            android:background="@drawable/bg_pill_surface_outline"
+            android:ellipsize="end"
             android:filterTouchesWhenObscured="true"
-            android:gravity="start|center_vertical"
-            android:textAllCaps="false"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:minHeight="48dp"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
             android:visibility="gone"
-            app:icon="@drawable/ic_files"
-            app:iconSize="16dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/post_comments_action"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1.25"
-                android:minWidth="0dp"
-                android:textAllCaps="false"
-                android:textSize="11sp" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/post_helpful"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minWidth="0dp"
-                android:textAllCaps="false"
-                android:textSize="11sp" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/post_share"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="0.85"
-                android:filterTouchesWhenObscured="true"
-                android:minWidth="0dp"
-                android:text="@string/community_share"
-                android:textAllCaps="false"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/post_delete"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:filterTouchesWhenObscured="true"
-            android:text="@string/community_delete_post"
-            android:visibility="gone" />
+            tools:text="Đính kèm: Bao_cao_Q4.pdf"
+            tools:visibility="visible" />
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginVertical="7dp"
-            android:background="?attr/colorOutlineVariant" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/community_comments_title"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="12dp"
+            android:background="@color/workspace_outline" />
 
         <LinearLayout
-            android:id="@+id/post_comments_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:orientation="vertical" />
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/post_helpful"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:filterTouchesWhenObscured="true"
+                android:insetTop="5dp"
+                android:insetBottom="5dp"
+                android:minHeight="48dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_thumb"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="16dp"
+                tools:text="Hữu ích (4)" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/post_comments_action"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:insetTop="5dp"
+                android:insetBottom="5dp"
+                android:minHeight="48dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_chat"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="16dp"
+                tools:text="Bình luận (2)" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/post_share"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:filterTouchesWhenObscured="true"
+                android:insetTop="5dp"
+                android:insetBottom="5dp"
+                android:minWidth="0dp"
+                android:minHeight="48dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/community_share"
+                android:textSize="12sp"
+                app:icon="@drawable/ic_share"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="15dp" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="2dp"
+            android:background="@color/workspace_outline" />
 
         <TextView
             android:id="@+id/post_comments_empty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
+            android:layout_marginTop="8dp"
             android:text="@string/community_no_comments"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="11sp" />
+            android:textColor="@color/workspace_muted"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:id="@+id/post_comments_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal"
-            android:gravity="bottom">
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.DocuMind.TextField"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:hint="@string/community_comment_hint"
-                app:boxBackgroundMode="outline">
+                app:boxBackgroundColor="@color/workspace_surface_variant">
+
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/post_comment_input"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textCapSentences|textMultiLine"
+                    android:inputType="textCapSentences"
                     android:maxLength="500"
                     android:maxLines="3"
-                    android:minLines="1"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </com.google.android.material.textfield.TextInputLayout>
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/post_comment_send"
+                style="@style/Widget.DocuMind.PillButton"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
-                android:layout_marginStart="7dp"
+                android:layout_marginStart="8dp"
                 android:filterTouchesWhenObscured="true"
-                android:minWidth="58dp"
+                android:minWidth="0dp"
+                android:minHeight="48dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/community_send"
-                android:textAllCaps="false"
-                app:cornerRadius="10dp" />
+                android:textSize="12.5sp" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

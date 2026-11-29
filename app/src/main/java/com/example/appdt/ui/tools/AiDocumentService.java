@@ -90,7 +90,13 @@ final class AiDocumentService {
                         .generativeModel("gemini-3.5-flash-lite", null, null, null, null, systemInstruction);
                 ListenableFuture<GenerateContentResponse> future =
                         GenerativeModelFutures.from(model).generateContent(prompt.build());
-                pending = future;
+                synchronized (this) {
+                    if (closed || generation != requestGen) {
+                        future.cancel(true);
+                        return;
+                    }
+                    pending = future;
+                }
                 Futures.addCallback(future, new FutureCallback<GenerateContentResponse>() {
                     @Override public void onSuccess(GenerateContentResponse result) {
                         if (closed || generation != requestGen) return;
@@ -171,7 +177,7 @@ final class AiDocumentService {
         return cleaned.length() > 4000 ? cleaned.substring(0, 4000) : cleaned;
     }
 
-    void cancelPending() {
+    synchronized void cancelPending() {
         generation++;
         ListenableFuture<GenerateContentResponse> current = pending;
         if (current != null) current.cancel(true);

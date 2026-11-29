@@ -5,10 +5,7 @@ import android.os.Bundle;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import com.example.appdt.databinding.ActivityMainBinding;
@@ -24,19 +21,22 @@ import com.example.appdt.ui.CommunityFragment;
 import com.example.appdt.ui.FilesFragment;
 import com.example.appdt.ui.HomeFragment;
 import com.example.appdt.ui.WorkspaceViewModel;
+import com.example.appdt.utils.WindowInsetsHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
     private WorkspaceViewModel viewModel;
     private SettingsRepository settings;
+    private AuthRepository authRepository;
     private AlertDialog accentDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         settings = SettingsRepository.applyThemeAndSecureWindow(this);
         super.onCreate(savedInstanceState);
-        UserModel currentUser = new AuthRepository(getApplicationContext()).getCurrentUser();
+        authRepository = new AuthRepository(getApplicationContext());
+        UserModel currentUser = authRepository.getCurrentUser();
         if (currentUser == null) {
             startActivity(new Intent(this, LoginActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
@@ -50,7 +50,8 @@ public class MainActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
         binding.brandSubtitle.setText(getString(R.string.main_signed_in_as,
                 currentUser.getFullName()));
-        applyInsets();
+        WindowInsetsHelper.applySystemBarsAndIme(getWindow(), binding.getRoot(),
+                SettingsRepository.isDarkMode(this));
 
         viewModel = new ViewModelProvider(this).get(WorkspaceViewModel.class);
         binding.bottomNavigation.setOnItemSelectedListener(item -> {
@@ -67,28 +68,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void refreshUserSubtitle() {
-        if (binding == null) return;
-        UserModel currentUser = new AuthRepository(getApplicationContext()).getCurrentUser();
+        if (binding == null || authRepository == null) return;
+        UserModel currentUser = authRepository.getCurrentUser();
         if (currentUser != null) {
             binding.brandSubtitle.setText(getString(R.string.main_signed_in_as,
                     currentUser.getFullName()));
         }
-    }
-
-    private void applyInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout()
-                    | WindowInsetsCompat.Type.ime());
-            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-            return WindowInsetsCompat.CONSUMED;
-        });
-        ViewCompat.requestApplyInsets(binding.getRoot());
-        boolean lightIcons = !SettingsRepository.isDarkMode(this);
-        WindowCompat.getInsetsController(getWindow(), binding.getRoot())
-                .setAppearanceLightStatusBars(lightIcons);
-        WindowCompat.getInsetsController(getWindow(), binding.getRoot())
-                .setAppearanceLightNavigationBars(lightIcons);
     }
 
     private void toggleTheme() {
